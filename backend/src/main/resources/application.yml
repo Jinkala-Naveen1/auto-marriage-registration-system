@@ -1,0 +1,14 @@
+server:
+  port: 8080
+spring:
+  application:
+    name: auto-marriage-backend
+  datasource:
+    url: ${DB_URL:jdbc:h2:file:./data/auto-marriage}
+    username: ${DB_USER:sa}
+    password: ${DB_PASSWORD:}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
