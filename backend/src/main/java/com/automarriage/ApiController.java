@@ -3,6 +3,7 @@ package com.automarriage;
 import java.util.*;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api")
@@ -31,8 +32,12 @@ class ApiController {
   @GetMapping("/applications/{id}")
   Map<String,Object> get(@RequestHeader("Authorization") String auth,@PathVariable String id) { return store.get(store.user(auth),id); }
   @PutMapping("/applications/{id}")
-  Map<String,Object> update(@RequestHeader("Authorization") String auth,@PathVariable String id,@RequestBody Map<String,Object> body) {
-    return store.update(store.user(auth),id,body);
+  Map<String,Object> update(
+      @RequestHeader("Authorization") String auth,
+      @RequestHeader(value=HttpHeaders.IF_MATCH,required=false) String ifMatch,
+      @PathVariable String id,
+      @RequestBody Map<String,Object> body) {
+    return store.update(store.user(auth),id,expectedVersion(ifMatch),body);
   }
   @PostMapping("/applications/{id}/submit")
   Map<String,Object> submit(@RequestHeader("Authorization") String auth,@PathVariable String id) { return store.submit(store.user(auth),id); }
@@ -48,4 +53,16 @@ class ApiController {
   Map<String,Object> certificate(@RequestHeader("Authorization") String auth,@PathVariable String id) { return store.certificate(store.user(auth),id); }
   @GetMapping("/certificates/verify/{code}")
   Map<String,Object> verify(@PathVariable String code) { return store.verify(code); }
+
+  private static long expectedVersion(String ifMatch) {
+    if (ifMatch == null)
+      throw new ResponseStatusException(HttpStatus.PRECONDITION_REQUIRED,"If-Match is required");
+    if (!ifMatch.matches("\"\\d+\""))
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"If-Match must be a quoted version");
+    try {
+      return Long.parseLong(ifMatch.substring(1,ifMatch.length()-1));
+    } catch (NumberFormatException e) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"If-Match must be a quoted version",e);
+    }
+  }
 }

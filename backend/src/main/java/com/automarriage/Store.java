@@ -78,7 +78,7 @@ class Store {
     return applicationRepository.findRegistrarQueue().stream().map(Store::application).toList();
   }
 
-  Map<String,Object> update(User user, String id, Map<String,Object> body) {
+  Map<String,Object> update(User user, String id, long expectedVersion, Map<String,Object> body) {
     var current = owned(user, id);
     if (!Set.of("DRAFT","CORRECTION_REQUESTED").contains(current.status()))
       conflict("Application cannot be edited");
@@ -88,7 +88,7 @@ class Store {
     });
     try {
       return application(applicationRepository.updatePayload(
-          current.id(), current.version(), payload, Instant.now()));
+          current.id(), expectedVersion, payload, Instant.now()));
     } catch (StaleApplicationVersionException e) {
       throw stale(e);
     }

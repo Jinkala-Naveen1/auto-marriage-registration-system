@@ -132,6 +132,7 @@ class EndToEndApiTest extends PostgresIntegrationTest {
     var headers = new HttpHeaders();
     headers.setContentType(MediaType.APPLICATION_JSON);
     if (token != null) headers.setBearerAuth(token);
+    if (method == HttpMethod.PUT) headers.setIfMatch("\"0\"");
     return http.exchange("http://localhost:"+port+path, method, new HttpEntity<>(body,headers), Map.class);
   }
 }
