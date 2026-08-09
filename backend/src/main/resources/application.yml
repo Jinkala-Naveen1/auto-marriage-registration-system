@@ -4,9 +4,11 @@ spring:
   application:
     name: auto-marriage-backend
   datasource:
-    url: ${DB_URL:jdbc:h2:file:./data/auto-marriage}
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/auto_marriage}
     username: ${DB_USER:sa}
     password: ${DB_PASSWORD:}
+  flyway:
+    enabled: true
 management:
   endpoints:
     web:

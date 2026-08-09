@@ -12,7 +12,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.*;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-class EndToEndApiTest {
+class EndToEndApiTest extends PostgresIntegrationTest {
   @LocalServerPort int port;
   @Autowired TestRestTemplate http;
 

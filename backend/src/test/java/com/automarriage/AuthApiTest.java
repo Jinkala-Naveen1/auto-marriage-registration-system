@@ -11,7 +11,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.*;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-class AuthApiTest {
+class AuthApiTest extends PostgresIntegrationTest {
   @LocalServerPort int port;
   @Autowired TestRestTemplate http;
 
