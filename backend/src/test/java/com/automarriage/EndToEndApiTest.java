@@ -111,7 +111,7 @@ class EndToEndApiTest extends PostgresIntegrationTest {
     var created = post("/api/applications", Map.of("brideName","Anita"), citizen);
     String id = (String) created.get("id");
     doThrow(new StaleApplicationVersionException()).when(applications).updatePayload(
-        eq(UUID.fromString(id)),anyLong(),anyMap(),any());
+        eq(UUID.fromString(id)),anyLong(),any(),any());
 
     var response = exchange(
         "/api/applications/"+id, HttpMethod.PUT, Map.of("brideName","Anita Rao"), citizen);

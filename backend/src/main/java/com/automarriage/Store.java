@@ -1,5 +1,9 @@
 package com.automarriage;
 
+import com.automarriage.draft.ApplicationPayload;
+import com.automarriage.draft.ApplicationPayloadCodec;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.automarriage.persistence.ApplicationRecord;
 import com.automarriage.persistence.ApplicationRepository;
 import com.automarriage.persistence.CertificateRecord;
@@ -21,6 +25,8 @@ class Store {
   final UserRepository users;
   final ApplicationRepository applicationRepository;
   final CertificateRepository certificateRepository;
+  final ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
+  final ApplicationPayloadCodec payloadCodec = new ApplicationPayloadCodec(objectMapper);
   final ConcurrentHashMap<String,UUID> tokens = new ConcurrentHashMap<>();
 
   Store(
@@ -57,7 +63,7 @@ class Store {
 
   Map<String,Object> create(User owner, Map<String,Object> request) {
     requireRole(owner,"CITIZEN");
-    return application(applicationRepository.create(user(owner), request, Instant.now()));
+    return application(applicationRepository.create(user(owner), payload(request), Instant.now()));
   }
 
   Map<String,Object> get(User user, String id) {
@@ -84,13 +90,13 @@ class Store {
       conflict("Application cannot be edited");
     if (expectedVersion != current.version())
       throw stale(new StaleApplicationVersionException());
-    var payload = new LinkedHashMap<>(current.payload());
+    var payload = legacyPayload(current.payload());
     body.forEach((key, value) -> {
       if (!serverField(key)) payload.put(key, value);
     });
     try {
       return application(applicationRepository.updatePayload(
-          current.id(), current.version(), payload, Instant.now()));
+          current.id(), current.version(), payload(payload), Instant.now()));
     } catch (StaleApplicationVersionException e) {
       throw stale(e);
     }
@@ -165,7 +171,7 @@ class Store {
     return new UserRecord(UUID.fromString(user.id()), user.mobileNumber(), user.role());
   }
   private static Map<String,Object> application(ApplicationRecord record) {
-    var application = new LinkedHashMap<String,Object>(record.payload());
+    var application = legacyPayload(record.payload());
     application.put("id",record.id().toString());
     application.put("applicationNumber",record.applicationNumber());
     application.put("ownerId",record.ownerId().toString());
@@ -175,6 +181,53 @@ class Store {
     application.put("updatedAt",record.updatedAt().toString());
     application.put("version",record.version());
     return application;
+  }
+  private ApplicationPayload payload(Map<String,Object> source) {
+    try {
+      return payloadCodec.decode(objectMapper.writeValueAsString(source));
+    } catch (JsonProcessingException e) {
+      throw new IllegalArgumentException("Application payload cannot be serialized", e);
+    }
+  }
+  private static LinkedHashMap<String,Object> legacyPayload(ApplicationPayload payload) {
+    var values = new LinkedHashMap<String,Object>();
+    payload.retainedLegacy().forEach((key, value) -> values.put(key, jsonValue(value)));
+    var draft = payload.draft();
+    if (draft.bride() != null) {
+      put(values, "brideName", draft.bride().legalName());
+      put(values, "brideDateOfBirth", draft.bride().dateOfBirth());
+    }
+    if (draft.groom() != null) {
+      put(values, "groomName", draft.groom().legalName());
+      put(values, "groomDateOfBirth", draft.groom().dateOfBirth());
+    }
+    if (draft.marriage() != null) {
+      put(values, "marriageDate", draft.marriage().marriageDate());
+      put(values, "venue", draft.marriage().venue());
+      put(values, "address", draft.marriage().place());
+    }
+    if (!draft.witnesses().isEmpty()) values.put("witnesses", draft.witnesses());
+    return values;
+  }
+  private static Object jsonValue(com.fasterxml.jackson.databind.JsonNode value) {
+    if (value.isTextual()) return value.textValue();
+    if (value.isIntegralNumber()) return value.longValue();
+    if (value.isFloatingPointNumber()) return value.doubleValue();
+    if (value.isBoolean()) return value.booleanValue();
+    if (value.isArray()) {
+      var list = new ArrayList<>();
+      value.forEach(item -> list.add(jsonValue(item)));
+      return list;
+    }
+    if (value.isObject()) {
+      var map = new LinkedHashMap<String,Object>();
+      value.fields().forEachRemaining(entry -> map.put(entry.getKey(), jsonValue(entry.getValue())));
+      return map;
+    }
+    return null;
+  }
+  private static void put(Map<String,Object> values, String key, Object value) {
+    if (value != null) values.put(key, value.toString());
   }
   private static Map<String,Object> certificate(CertificateRecord record) {
     var certificate = new LinkedHashMap<String,Object>();
