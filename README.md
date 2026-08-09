@@ -23,6 +23,14 @@ This prototype does **not** issue a legally valid marriage certificate. Aadhaar 
 
 ## Run backend
 
+PostgreSQL must be available before the backend starts. The Compose configuration
+starts PostgreSQL for local development; when running the backend outside Compose,
+provide a reachable PostgreSQL datasource through `DB_URL`, `DB_USER`, and
+`DB_PASSWORD`.
+
+Flyway runs during backend startup and applies the schema migrations before the
+application serves requests.
+
 ```powershell
 docker compose up --build -d
 docker compose ps
@@ -34,6 +42,16 @@ Stop services:
 ```powershell
 docker compose down
 ```
+
+Compose stores the local database in its named `postgres-data` volume, so normal
+container restarts preserve prototype users, applications, history, and draft
+certificates. To deliberately discard that local data, remove the Compose volumes:
+
+```powershell
+docker compose down -v
+```
+
+Removing the named volume is irreversible for this local environment.
 
 ## Run backend tests
 
@@ -66,4 +84,7 @@ For a physical device, replace `10.0.2.2` with the development computer's LAN IP
 
 ## Prototype storage note
 
-The current prototype keeps sessions and application workflow records in backend memory while PostgreSQL is provisioned for the next persistence upgrade. Restarting the backend clears prototype data.
+PostgreSQL is authoritative for prototype users, marriage applications, lifecycle
+history, and draft certificates. Bearer tokens remain process-local, so restarting
+the backend invalidates active sessions even though the persisted domain records
+remain available after a new login.
