@@ -55,7 +55,7 @@ Target ownership:
 - `src/components/`: domain-neutral layout, feedback, navigation, and form compositions.
 - `src/api/`: HTTP transport, frontend service ports, future generated adapter boundary, safe error normalization.
 - `src/i18n/`: English/Telugu resources, initialization, language selection.
-- `src/test/` and `src/mocks/`: render helpers, fixtures, MSW handlers/scenarios, accessibility utilities.
+- `src/test/` and `src/api/mockServices.ts`: render helpers, deterministic fixtures/scenarios, and accessibility utilities.
 
 No file owns both transport DTO adaptation and visual rendering. No component reads an authentication credential.
 
@@ -105,7 +105,7 @@ No file owns both transport DTO adaptation and visual rendering. No component re
 
 ### Downstream provisioning
 
-None. MSW supplies deterministic request/response timing and scenario selection only.
+None. The typed mock service supplies deterministic scenario selection only.
 
 ### External identifier processing
 
@@ -152,8 +152,8 @@ None.
 - Breakpoints verify citizen behavior at 320px+, 768px+, and 1024px+ without separate mobile markup.
 - Route changes move focus to the page heading; errors use live regions and focus summaries appropriately.
 - Service ports isolate views from future generated OpenAPI types.
-- MSW scenarios cover success, delay, unauthenticated, validation error, transient error, empty dashboard, populated dashboard, and action-required dashboard.
-- Storybook documents shared and screen-state compositions in both languages where visual risk warrants it.
+- Mock-service scenarios cover anonymous/citizen session, invalid OTP, empty dashboard, populated dashboard, and action-required dashboard; component tests cover delay and failure presentation.
+- Playwright documents and compares critical English/Telugu screen states at desktop and 320px widths.
 
 ## 10. Future Extensibility
 
@@ -162,4 +162,3 @@ None.
 - Replace coming-soon with nested application-wizard routes.
 - Extend translation namespaces and shared primitives rather than duplicating portal-specific foundations.
 - Lazy-load future registrar, admin, document-preview, and wizard route groups.
-

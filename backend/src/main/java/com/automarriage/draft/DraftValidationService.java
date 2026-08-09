@@ -9,7 +9,9 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import org.springframework.stereotype.Service;
 
+@Service
 public final class DraftValidationService {
   private static final Comparator<DraftViolation> BY_FIELD_THEN_CODE = Comparator
       .comparing(DraftViolation::field)
@@ -17,6 +19,10 @@ public final class DraftValidationService {
 
   private final Clock clock;
   private final Validator validator;
+
+  public DraftValidationService() {
+    this(Clock.systemUTC());
+  }
 
   public DraftValidationService(Clock clock) {
     this(clock, Validation.buildDefaultValidatorFactory().getValidator());

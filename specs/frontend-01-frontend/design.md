@@ -27,20 +27,20 @@ This ticket creates the frontend citizen capability baseline. It defines a featu
 | FE-FND-04 | HLD processing flow and sequence; LLD login/OTP behavior. |
 | FE-FND-05 | LLD protected-session state model and route replacement. |
 | FE-FND-06 | HLD failure handling; LLD form validation, focus, pending, and retry behavior. |
-| FE-FND-07 | HLD dashboard flow; LLD state precedence and MSW scenarios. |
+| FE-FND-07 | HLD dashboard flow; LLD state precedence and deterministic mock scenarios. |
 | FE-FND-08 | LLD dashboard display model and minimal-field rule. |
 | FE-FND-09 | HLD scope/flow and LLD public coming-soon ownership. |
 | FE-FND-10 | LLD breakpoints, semantic/focus/error behavior, and accessible state design. |
 | FE-FND-11 | Research D4; LLD language behavior, resources, fallback, and missing-key verification. |
 | FE-FND-12 | Research D2; HLD service port/adaptor boundary; LLD API ownership. |
 | FE-FND-13 | Research D3; HLD cookie/session failure model; LLD security and telemetry constraints. |
-| FE-FND-14 | Research D5; HLD layered verification; LLD mock scenarios and Storybook coverage. |
+| FE-FND-14 | Research D5; HLD layered verification; LLD mock scenarios and Playwright visual coverage. |
 | FE-FND-15 | Research D5 and HLD/LLD verification command responsibilities. |
 
 ## Deviations
 
 - No backend OpenAPI contract is authored because backend development is explicitly outside this ticket and occurring separately.
-- MSW fixtures model frontend scenarios and display data only; they are not a provisional backend contract.
+- Typed mock fixtures model frontend scenarios and display data only; they are not a provisional backend contract.
 - No database design exists because the browser must not persist domain or sensitive authentication data.
 
 ## Non-goals
@@ -53,4 +53,3 @@ This ticket creates the frontend citizen capability baseline. It defines a featu
 ## Open questions
 
 None.
-

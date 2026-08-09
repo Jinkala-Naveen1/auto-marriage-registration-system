@@ -17,7 +17,7 @@
 | Test cases authored | 82 |
 | Coverage (active ACs) | **100%** |
 | Coverage (including deferred) | 71% |
-| Last updated | 2026-08-02 |
+| Last updated | 2026-08-09 |
 
 ```
 Active AC coverage: [████████████████████] 100%

@@ -67,7 +67,7 @@ qa/
 
 ## Environments
 
-- Local development and CI use deterministic MSW scenarios with fixed time, locale, and fixture selection.
+- Local development and CI use deterministic typed mock-service scenarios with fixed time, locale, and fixture selection.
 - Playwright covers Chromium at all three target widths; CI/browser policy expands to Firefox/WebKit for critical journey smoke coverage.
 - Manual checks cover current Android Chrome and keyboard/screen-reader behavior on a supported desktop browser.
 - Backend-connected environments are deferred to the integration/convergence ticket.
@@ -106,4 +106,3 @@ Exit:
 - Real cookie, CSRF, backend rate-limit, correlation ID, and OpenAPI compatibility behavior are deferred to convergence.
 - Government-approved Telugu legal/product copy review may require later text corrections; this slice still supplies complete working translations.
 - Exact government browser policy may expand the initial matrix.
-

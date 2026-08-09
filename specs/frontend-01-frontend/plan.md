@@ -88,7 +88,7 @@ Work proceeds in eight independently reviewable phases: verified toolchain; shar
 
 ### Phase 3: Typed service ports, safe errors, and deterministic mocks
 
-- Produces: authentication/dashboard service interfaces, display types, normalized safe errors, HTTP adapter seam, MSW lifecycle, and all declared deterministic scenarios.
+- Produces: authentication/dashboard service interfaces, display types, normalized safe errors, future HTTP adapter seam, and declared deterministic mock scenarios.
 - Depends on: Phases 1–2 and `contracts.md`.
 - Covers: FE-FND-12, FE-FND-13, and mock support for FE-FND-04–08.
 - Test-first evidence: contract/type tests, error sanitizer tests, handler scenario tests, and sensitive-value negative assertions.
@@ -118,9 +118,9 @@ Work proceeds in eight independently reviewable phases: verified toolchain; shar
 - Test-first evidence: failing whole-route audits/key-parity/leak checks before focused fixes, followed by full component suite evidence.
 - Risks / open questions: automated accessibility does not replace the QA plan's manual screen-reader/keyboard review.
 
-### Phase 7: Browser journeys, Storybook, and visual regression
+### Phase 7: Browser journeys and visual regression
 
-- Produces: Playwright projects, mocked citizen smoke journey, anonymous/expired/session security cases, target viewport coverage, Storybook critical states, and reviewed English/Telugu visual baselines.
+- Produces: Playwright projects, mocked citizen smoke journey, anonymous/session security cases, target viewport coverage, and reviewed English/Telugu visual baselines.
 - Depends on: Phases 3–6.
 - Covers: FE-FND-04–11, FE-FND-13, FE-FND-14, and browser portions of FE-FND-15.
 - Test-first evidence: browser tests demonstrate missing behavior or baseline before implementation/configuration, then pass against production build/preview.
@@ -128,7 +128,7 @@ Work proceeds in eight independently reviewable phases: verified toolchain; shar
 
 ### Phase 8: Quality-gate and documentation closure
 
-- Produces: final independent verification scripts/CI entrypoint, completed Dev type-to-test statuses, QA evidence links, README run/development/mock/localization guidance, Storybook inventory, gap-register entry for deferred backend convergence, and clean production build.
+- Produces: final independent verification scripts, completed Dev type-to-test statuses, QA evidence links, README run/development/mock/localization guidance, visual inventory, gap-register entry for deferred backend convergence, and clean production build.
 - Depends on: all prior phases.
 - Covers: FE-FND-14 and FE-FND-15 and confirms every earlier AC.
 - Test-first evidence: fresh full-suite output for typecheck, lint, unit/component/accessibility, build, E2E, and visual commands.
@@ -172,4 +172,3 @@ flowchart LR
 | FE-FND-13 | 3, 4, 6, 7 |
 | FE-FND-14 | 1, 4–8 |
 | FE-FND-15 | 1, 6–8 |
-

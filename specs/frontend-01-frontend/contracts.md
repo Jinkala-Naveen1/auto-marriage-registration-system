@@ -87,7 +87,7 @@ type FrontendServiceError = {
 
 ## Mock scenario contract
 
-Deterministic MSW scenarios cover:
+Deterministic typed mock-service scenarios cover:
 
 | Scenario | Required behavior |
 |---|---|
@@ -102,7 +102,7 @@ Deterministic MSW scenarios cover:
 | `network-failure` | Request fails recoverably with explicit retry where safe. |
 | `delayed` | Pending/loading UI remains accessible and duplicate mutations remain disabled. |
 
-Mock handlers consume the service-port concepts but are not exported as backend schemas.
+Mock services implement the frontend ports but are not exported as backend schemas.
 
 ## Future HttpOnly-cookie adapter expectations
 

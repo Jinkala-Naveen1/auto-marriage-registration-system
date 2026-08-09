@@ -1,8 +1,9 @@
 # Feature context — frontend-01-frontend
 
-status: in-progress
+status: complete
 type: greenfield
 opened: 2026-08-09
+closed: 2026-08-09
 
 ## References
 
@@ -21,9 +22,9 @@ solution-doc: `docs/proposals/Frontend Web Product Requirements Document.md`
 | test-plan | complete | Both tracks confirmed: 25 QA cases cover all 15 active ACs; 18 planned production ownership units map to 23 Dev test/verification rows. |
 | plan | complete | Eight dependency-ordered, test-first phases cover all 15 active ACs; behavior pins and frontend-only boundary pass. |
 | tasks | complete | 27 MVP implementation tasks, 26 Dev verification entries, and 3 explicit deferred gap tasks created with dependencies and parallel opportunities. |
-| implement | pending | |
-| verify | pending | |
-| sync | pending | Mandatory workflow closeout. |
+| implement | complete | React/Vite citizen foundation delivered; all 27 MVP tasks and 26 Dev verification entries reconciled, with three out-of-scope gaps deferred. |
+| verify | complete | `npm run verify`: typecheck/lint/build clean; 15 Vitest and 8 Playwright cases passed. Inherited backend baseline also passed 27 tests. |
+| sync | complete | Root/frontend READMEs, durable design, coverage, GAP-018, live context, and review artifacts synchronized. No backend contract changelog changed. |
 
 ## Decisions made
 

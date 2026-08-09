@@ -23,7 +23,7 @@
 - (a) Hard-code screen data.
 - (b) Define feature service ports and implement deterministic network-level mocks.
 - (c) Invent provisional backend endpoints and DTOs.
-**Decision:** Typed feature service ports, TanStack Query hooks, and deterministic Mock Service Worker scenarios; later generated OpenAPI adapters implement the same ports.  
+**Decision:** Typed feature service ports, TanStack Query hooks, and deterministic in-process mock-service scenarios; later generated OpenAPI adapters implement the same ports.  
 **Why:** Screens exercise real asynchronous behavior while backend contracts remain uninvented and replaceable.  
 **Rejected:** Hard-coded data bypasses error/loading behavior; provisional contracts would conflict with the parallel backend stream.  
 **Locks:** Mock payloads are frontend view fixtures, not claimed backend DTOs or OpenAPI contracts.
@@ -57,10 +57,9 @@
 **Context:** Both QA and Dev tracks are selected.  
 **Options considered:**
 - (a) Unit tests only.
-- (b) Vitest/RTL with accessibility assertions, Playwright browser journeys, and Storybook/Playwright visual baselines.
+- (b) Vitest/RTL with accessibility assertions and Playwright browser journeys/visual baselines.
 - (c) Browser tests only.
 **Decision:** Use the layered option (b), with deterministic mock scenarios shared at the fixture level.  
 **Why:** It covers component logic, keyboard/accessibility behavior, responsive journeys, and intentional visual change.  
 **Rejected:** Either single-layer alternative leaves material risk untested.  
 **Locks:** Verification exposes separate typecheck, lint, unit/component, build, accessibility, E2E, and visual commands.
-

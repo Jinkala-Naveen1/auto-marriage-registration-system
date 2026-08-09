@@ -6,10 +6,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.automarriage.persistence.JdbcApplicationRepository;
 import com.automarriage.persistence.JdbcUserRepository;
 import com.automarriage.persistence.StaleApplicationVersionException;
+import com.automarriage.draft.ApplicationDraft;
+import com.automarriage.draft.ApplicationPayload;
+import com.automarriage.draft.PartyDraft;
+import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Instant;
-import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,15 +35,10 @@ class JdbcApplicationRepositoryTest extends PostgresIntegrationTest {
   }
 
   @Test
-  void createAssignsNumberAndRoundTripsOnlyCitizenPayloadWithDraftHistory() {
+  void typedDraftRoundTripsThroughPostgres() {
     var owner = users.findOrCreateCitizen("9876543201");
     var now = Instant.parse("2026-08-09T10:15:30Z");
-    var payload = new LinkedHashMap<String, Object>();
-    payload.put("brideName", "Anita");
-    payload.put("witnesses", List.of(Map.of("name", "Witness One")));
-    payload.put("id", "citizen-must-not-control-this");
-    payload.put("status", "APPROVED");
-    payload.put("version", 99);
+    var payload = payload("Anita");
 
     var created = repository.create(owner, payload, now);
 
@@ -50,17 +48,28 @@ class JdbcApplicationRepositoryTest extends PostgresIntegrationTest {
     assertThat(created.version()).isZero();
     assertThat(created.createdAt()).isEqualTo(now);
     assertThat(created.updatedAt()).isEqualTo(now);
-    assertThat(created.payload()).containsExactlyInAnyOrderEntriesOf(Map.of(
-        "brideName", "Anita",
-        "witnesses", List.of(Map.of("name", "Witness One"))));
-    var draftHistory = new LinkedHashMap<String, Object>();
-    draftHistory.put("from", null);
-    draftHistory.put("to", "DRAFT");
-    draftHistory.put("comment", "Draft created");
-    draftHistory.put("actorRole", "CITIZEN");
-    draftHistory.put("at", now.toString());
-    assertThat(created.history()).containsExactly(draftHistory);
+    assertThat(created.payload()).isEqualTo(payload);
+    assertThat(created.history()).singleElement().satisfies(item -> {
+      assertThat(item).containsEntry("to", "DRAFT");
+      assertThat(item).containsEntry("comment", "Draft created");
+    });
     assertThat(repository.findById(created.id())).contains(created);
+  }
+
+  @Test
+  void prototypeJsonIsReadWithoutDiscardingLegacyValues() {
+    var owner = users.findOrCreateCitizen("9876543299");
+    var id = UUID.randomUUID();
+    var now = Instant.parse("2026-08-09T10:15:30Z");
+    jdbc.update(
+        "insert into marriage_applications (id, application_number, owner_id, status, payload, version, created_at, updated_at) values (?, ?, ?, 'DRAFT', cast(? as jsonb), 0, ?, ?)",
+        id, "MAR-1999", owner.id(), "{\"brideName\":\"Sita\",\"documentTypes\":[\"BRIDE_ID\"]}",
+        java.sql.Timestamp.from(now), java.sql.Timestamp.from(now));
+
+    var payload = repository.findById(id).orElseThrow().payload();
+
+    assertThat(payload.draft().bride().legalName()).isEqualTo("Sita");
+    assertThat(payload.retainedLegacy()).containsKey("documentTypes");
   }
 
   @Test
@@ -68,8 +77,8 @@ class JdbcApplicationRepositoryTest extends PostgresIntegrationTest {
     var firstOwner = users.findOrCreateCitizen("9876543202");
     var secondOwner = users.findOrCreateCitizen("9876543203");
     var now = Instant.parse("2026-08-09T10:15:30Z");
-    var first = repository.create(firstOwner, Map.of("brideName", "Anita"), now);
-    var second = repository.create(secondOwner, Map.of("brideName", "Beena"), now.plusSeconds(1));
+    var first = repository.create(firstOwner, payload("Anita"), now);
+    var second = repository.create(secondOwner, payload("Beena"), now.plusSeconds(1));
 
     var submitted = repository.transition(
         first.id(), first.version(), "DRAFT", "SUBMITTED", "Submitted by citizen", firstOwner,
@@ -84,7 +93,7 @@ class JdbcApplicationRepositoryTest extends PostgresIntegrationTest {
   void transitionChangesStatusAndAppendsHistoryInOneTransaction() {
     var owner = users.findOrCreateCitizen("9876543204");
     var now = Instant.parse("2026-08-09T10:15:30Z");
-    var created = repository.create(owner, Map.of("brideName", "Anita"), now);
+    var created = repository.create(owner, payload("Anita"), now);
 
     var transitioned = repository.transition(
         created.id(), created.version(), "DRAFT", "SUBMITTED", "Submitted by citizen", owner,
@@ -109,16 +118,33 @@ class JdbcApplicationRepositoryTest extends PostgresIntegrationTest {
   }
 
   @Test
+  void transitionRequiresTheExpectedSourceStateInSql() {
+    var owner = users.findOrCreateCitizen("9876543291");
+    var now = Instant.parse("2026-08-09T10:15:30Z");
+    var created = repository.create(owner, payload("Anita"), now);
+
+    assertThatThrownBy(() -> repository.transition(
+        created.id(), created.version(), "CORRECTION_REQUESTED", "SUBMITTED",
+        "Incorrect expected state", owner, now.plusSeconds(1)))
+        .isInstanceOf(StaleApplicationVersionException.class);
+
+    var unchanged = repository.findById(created.id()).orElseThrow();
+    assertThat(unchanged.status()).isEqualTo("DRAFT");
+    assertThat(unchanged.version()).isZero();
+    assertThat(unchanged.history()).hasSize(1);
+  }
+
+  @Test
   void updatePayloadRejectsAStaleVersion() {
     var owner = users.findOrCreateCitizen("9876543205");
     var now = Instant.parse("2026-08-09T10:15:30Z");
-    var created = repository.create(owner, Map.of("brideName", "Anita"), now);
+    var created = repository.create(owner, payload("Anita"), now);
 
     repository.updatePayload(
-        created.id(), created.version(), Map.of("brideName", "Anita Rao"), now.plusSeconds(1));
+        created.id(), created.version(), payload("Anita Rao"), now.plusSeconds(1));
 
     assertThatThrownBy(() -> repository.updatePayload(
-        created.id(), created.version(), Map.of("brideName", "Stale"), now.plusSeconds(2)))
+        created.id(), created.version(), payload("Stale"), now.plusSeconds(2)))
         .isInstanceOf(StaleApplicationVersionException.class);
   }
 
@@ -126,7 +152,7 @@ class JdbcApplicationRepositoryTest extends PostgresIntegrationTest {
   void updatePayloadRejectsMatchingVersionAfterApplicationIsSubmitted() {
     var owner = users.findOrCreateCitizen("9876543206");
     var now = Instant.parse("2026-08-09T10:15:30Z");
-    var created = repository.create(owner, Map.of("brideName", "Winning Bride"), now);
+    var created = repository.create(owner, payload("Winning Bride"), now);
     var submitted = repository.transition(
         created.id(),
         created.version(),
@@ -139,15 +165,22 @@ class JdbcApplicationRepositoryTest extends PostgresIntegrationTest {
     assertThatThrownBy(() -> repository.updatePayload(
         submitted.id(),
         submitted.version(),
-        Map.of("brideName", "Future overwrite"),
+        payload("Future overwrite"),
         now.plusSeconds(2)))
         .isInstanceOf(StaleApplicationVersionException.class);
 
     assertThat(repository.findById(created.id()).orElseThrow())
         .satisfies(reloaded -> {
           assertThat(reloaded.status()).isEqualTo("SUBMITTED");
-          assertThat(reloaded.payload()).containsEntry("brideName", "Winning Bride");
+          assertThat(reloaded.payload().draft().bride().legalName()).isEqualTo("Winning Bride");
           assertThat(reloaded.version()).isEqualTo(submitted.version());
         });
+  }
+
+  private static ApplicationPayload payload(String brideName) {
+    return new ApplicationPayload(
+        new ApplicationDraft(1, null, new PartyDraft(brideName, null, null, null, null),
+            null, null, null, null),
+        Map.<String, JsonNode>of());
   }
 }

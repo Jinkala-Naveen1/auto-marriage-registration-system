@@ -17,7 +17,7 @@ This flow-forward baseline covers the browser application only. It uses determin
 - React Router route tree with public, authentication, citizen-protected, and fallback boundaries.
 - TanStack Query for session and dashboard server-state simulations.
 - React Hook Form and Zod for mobile-number and OTP input behavior.
-- Feature service ports backed by deterministic Mock Service Worker scenarios now and generated OpenAPI adapters later.
+- Feature service ports backed by deterministic in-process mock scenarios now and generated OpenAPI adapters later.
 - HttpOnly cookie session semantics: the browser credential is opaque to JavaScript and session state is queried.
 - English and Telugu translation resources for every delivered screen and state.
 - Layered Vitest/RTL, accessibility, Playwright, and visual-regression verification.
@@ -34,7 +34,7 @@ flowchart LR
     UI[Material UI compositions]
     Query[TanStack Query hooks]
     Ports[Typed frontend service ports]
-    Mock[MSW deterministic scenarios]
+    Mock[Deterministic mock-service scenarios]
     Adapter[Future generated OpenAPI adapter]
     Backend[Separately developed backend]
     I18n[English and Telugu resources]
@@ -68,7 +68,7 @@ sequenceDiagram
     participant UI as React UI
     participant Query as Query/Form layer
     participant Port as Frontend service port
-    participant Mock as MSW scenario
+    participant Mock as Mock service
 
     Citizen->>UI: Enter mobile number
     UI->>Query: Submit validated login form
@@ -109,7 +109,7 @@ Dashboard reads may use bounded query retry for transient failures. Login and OT
 
 ## 5. Downstream / Integrations
 
-- Current development uses MSW only.
+- Current development uses typed deterministic mock services only.
 - A later convergence ticket supplies the generated OpenAPI adapter, final cookie/CSRF details, endpoint error mappings, and backend integration tests.
 - The service-port boundary prevents mock shapes from becoming an accidental backend contract.
 
@@ -128,4 +128,3 @@ Dashboard reads may use bounded query retry for transient failures. Login and OT
 ## 7. Open questions
 
 None.
-

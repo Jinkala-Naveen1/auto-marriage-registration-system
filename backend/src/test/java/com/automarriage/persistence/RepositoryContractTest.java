@@ -2,6 +2,9 @@ package com.automarriage.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.automarriage.draft.ApplicationDraft;
+import com.automarriage.draft.ApplicationPayload;
+import com.automarriage.draft.PartyDraft;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -16,7 +19,9 @@ class RepositoryContractTest {
     var owner = new UserRecord(UUID.randomUUID(), "9876543210", "CITIZEN");
     var registrar = new UserRecord(UUID.randomUUID(), "9000000000", "REGISTRAR");
     var now = Instant.parse("2026-08-09T10:15:30Z");
-    var payload = Map.<String, Object>of("brideName", "Anita");
+    var payload = new ApplicationPayload(
+        new ApplicationDraft(1, null, new PartyDraft("Anita", null, null, null, null),
+            null, null, null, null), Map.of());
     var history = List.<Map<String, Object>>of(Map.of("to", "DRAFT"));
     var application = new ApplicationRecord(
         UUID.randomUUID(), "MAR-1001", owner.id(), "DRAFT", payload, 0L, now, now, history);
@@ -74,7 +79,10 @@ class RepositoryContractTest {
 
   private record InMemoryApplications(ApplicationRecord application) implements ApplicationRepository {
     @Override
-    public ApplicationRecord create(UserRecord owner, Map<String, Object> payload, Instant createdAt) {
+    public ApplicationRecord create(UserRecord owner, ApplicationPayload payload, Instant createdAt) {
+      if (!owner.id().equals(application.ownerId()) || !payload.equals(application.payload())) {
+        throw new IllegalArgumentException("Unexpected application create contract");
+      }
       return application;
     }
 
@@ -85,7 +93,7 @@ class RepositoryContractTest {
 
     @Override
     public List<ApplicationRecord> findByOwner(UUID ownerId) {
-      return List.of(application);
+      return application.ownerId().equals(ownerId) ? List.of(application) : List.of();
     }
 
     @Override
@@ -95,7 +103,10 @@ class RepositoryContractTest {
 
     @Override
     public ApplicationRecord updatePayload(
-        UUID id, long expectedVersion, Map<String, Object> payload, Instant updatedAt) {
+        UUID id, long expectedVersion, ApplicationPayload payload, Instant updatedAt) {
+      if (!application.id().equals(id) || application.version() != expectedVersion) {
+        throw new StaleApplicationVersionException();
+      }
       return application;
     }
 
@@ -108,6 +119,10 @@ class RepositoryContractTest {
         String comment,
         UserRecord actor,
         Instant occurredAt) {
+      if (!application.id().equals(id) || application.version() != expectedVersion
+          || !application.status().equals(from)) {
+        throw new StaleApplicationVersionException();
+      }
       return application;
     }
   }

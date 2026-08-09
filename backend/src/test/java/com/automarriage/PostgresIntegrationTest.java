@@ -38,7 +38,8 @@ class PostgresIntegrationTestSmokeTest extends PostgresIntegrationTest {
     assertThat(jdbc.queryForObject(
         "select count(*) from information_schema.tables "
             + "where table_schema='public' and table_name in "
-            + "('users','marriage_applications','application_history','certificates')",
-        Integer.class)).isEqualTo(4);
+            + "('users','marriage_applications','application_history','certificates',"
+            + "'operation_idempotency')",
+        Integer.class)).isEqualTo(5);
   }
 }
