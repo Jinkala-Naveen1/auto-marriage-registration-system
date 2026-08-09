@@ -1,0 +1,55 @@
+# Project context — {{SERVICE}}
+
+> **Agents:** Read this file first on every command invocation.
+> Seeded by `/sdlc.init`. Updated by `/sdlc.sync` during feature work.
+
+---
+
+## Project
+
+| Property | Value |
+|----------|-------|
+| Service | `{{SERVICE}}` |
+| Init ticket (tracking) | `{{TICKET}}` |
+| Language / runtime | Java {{JAVA_VERSION}}, Spring Boot {{SPRING_BOOT_VERSION}} |
+| GroupId / package root | `{{GROUP_ID}}` / `{{PACKAGE}}` |
+| DB | PostgreSQL via JPA + Flyway (folder ready) |
+| Build | Maven · CI via `ci.Jenkinsfile` (`MavenDockerPublish`) |
+| Server | port `{{PORT}}`; gateway prefix `{{CONTEXT_PATH}}` |
+| Health | `GET /status/` (`HealthController`) |
+
+---
+
+## Functional areas — status
+
+| FA | Description | Status |
+|----|-------------|--------|
+| _(none yet)_ | Add PRDs under `docs/requirements/functional-areas/` | — |
+
+---
+
+## Active specs
+
+_None in flight._
+
+---
+
+## Package map
+
+Root: `{{PACKAGE}}`
+
+| Package | Responsibility |
+|---------|----------------|
+| `controller` | `HealthController` |
+| _(others)_ | Placeholders from `/sdlc.init` — fill via `/workflows.new` |
+
+---
+
+## SDLC entry points
+
+| Goal | Command |
+|------|---------|
+| New feature | `/workflows.new` |
+| Enhance | `/workflows.enhance` |
+| Bug fix | `/workflows.fix` |
+| Full guide | `ai-sdlc/GETTING-STARTED.md` |

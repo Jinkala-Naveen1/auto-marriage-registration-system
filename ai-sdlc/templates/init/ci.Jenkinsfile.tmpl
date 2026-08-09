@@ -1,0 +1,14 @@
+@Library("ci@master") _
+
+MavenDockerPublish(
+    'mavenDeployCommand': 'mvn clean deploy',
+    'enableCodeSonarSastScan': false,
+    'enableCodeSonarSastGating': false,
+    'tenant': 'omega',
+    'disableImagePublish': false,
+    'jdkVersion': '21',
+    'publishHelmChart': true,
+    'helmFolderPath': 'target/helm-chart',
+    'publishOpenApiSpecs' : true
+)
+

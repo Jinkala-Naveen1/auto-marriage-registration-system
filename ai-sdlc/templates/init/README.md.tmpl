@@ -1,0 +1,20 @@
+# {{SERVICE}}
+
+Spring Boot microservice (scaffold from `/sdlc.init`).
+
+## Local setup
+
+| Requirement | Value |
+|-------------|--------|
+| JDK | {{JAVA_VERSION}} |
+| Build | Maven |
+| Default port | `{{PORT}}` |
+
+```bash
+mvn -B test
+mvn spring-boot:run
+```
+
+Health: `GET /status/`
+
+Agent context: [`docs/context.md`](docs/context.md) · Harness: [`ai-sdlc/GETTING-STARTED.md`](ai-sdlc/GETTING-STARTED.md)
