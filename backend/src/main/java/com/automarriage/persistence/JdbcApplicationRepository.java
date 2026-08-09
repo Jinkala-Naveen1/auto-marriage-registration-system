@@ -1,8 +1,7 @@
 package com.automarriage.persistence;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.automarriage.draft.ApplicationPayload;
+import com.automarriage.draft.ApplicationPayloadCodec;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -11,7 +10,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -19,9 +17,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Repository
 public class JdbcApplicationRepository implements ApplicationRepository {
-  private static final Set<String> SERVER_FIELDS = Set.of(
-      "id", "applicationNumber", "ownerId", "status", "history", "createdAt", "updatedAt",
-      "version");
   private static final String SELECT_APPLICATION =
       "select id, application_number, owner_id, status, payload, version, created_at, updated_at "
           + "from marriage_applications ";
@@ -30,22 +25,22 @@ public class JdbcApplicationRepository implements ApplicationRepository {
           + "from application_history where application_id = ? order by id";
 
   private final JdbcTemplate jdbc;
-  private final ObjectMapper objectMapper;
+  private final ApplicationPayloadCodec payloadCodec;
 
-  public JdbcApplicationRepository(JdbcTemplate jdbc, ObjectMapper objectMapper) {
+  public JdbcApplicationRepository(JdbcTemplate jdbc, ApplicationPayloadCodec payloadCodec) {
     this.jdbc = jdbc;
-    this.objectMapper = objectMapper;
+    this.payloadCodec = payloadCodec;
   }
 
   @Override
   @Transactional
-  public ApplicationRecord create(UserRecord owner, Map<String, Object> payload, Instant createdAt) {
+  public ApplicationRecord create(UserRecord owner, ApplicationPayload payload, Instant createdAt) {
     var id = UUID.randomUUID();
     jdbc.update(
         "insert into marriage_applications "
             + "(id, application_number, owner_id, status, payload, version, created_at, updated_at) "
             + "values (?, 'MAR-' || nextval('application_number_seq'), ?, 'DRAFT', cast(? as jsonb), 0, ?, ?)",
-        id, owner.id(), json(editablePayload(payload)), timestamp(createdAt), timestamp(createdAt));
+        id, owner.id(), json(payload), timestamp(createdAt), timestamp(createdAt));
     insertHistory(id, null, "DRAFT", "Draft created", owner, createdAt);
     return require(id);
   }
@@ -73,12 +68,12 @@ public class JdbcApplicationRepository implements ApplicationRepository {
   @Override
   @Transactional
   public ApplicationRecord updatePayload(
-      UUID id, long expectedVersion, Map<String, Object> payload, Instant updatedAt) {
+      UUID id, long expectedVersion, ApplicationPayload payload, Instant updatedAt) {
     var updated = jdbc.update(
         "update marriage_applications set payload = cast(? as jsonb), updated_at = ?, "
             + "version = version + 1 where id = ? and version = ? "
             + "and status in ('DRAFT', 'CORRECTION_REQUESTED')",
-        json(editablePayload(payload)), timestamp(updatedAt), id, expectedVersion);
+        json(payload), timestamp(updatedAt), id, expectedVersion);
     requireUpdated(updated);
     return require(id);
   }
@@ -154,27 +149,11 @@ public class JdbcApplicationRepository implements ApplicationRepository {
     return Timestamp.from(instant);
   }
 
-  private Map<String, Object> editablePayload(Map<String, Object> payload) {
-    var editable = new LinkedHashMap<String, Object>();
-    payload.forEach((key, value) -> {
-      if (!SERVER_FIELDS.contains(key)) editable.put(key, value);
-    });
-    return editable;
+  private String json(ApplicationPayload payload) {
+    return payloadCodec.encode(payload);
   }
 
-  private String json(Map<String, Object> payload) {
-    try {
-      return objectMapper.writeValueAsString(payload);
-    } catch (JsonProcessingException e) {
-      throw new IllegalArgumentException("Application payload cannot be serialized", e);
-    }
-  }
-
-  private Map<String, Object> payload(String json) {
-    try {
-      return objectMapper.readValue(json, new TypeReference<LinkedHashMap<String, Object>>() {});
-    } catch (JsonProcessingException e) {
-      throw new IllegalStateException("Stored application payload cannot be read", e);
-    }
+  private ApplicationPayload payload(String json) {
+    return payloadCodec.decode(json);
   }
 }

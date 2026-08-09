@@ -1,6 +1,9 @@
 server:
   port: 8080
 spring:
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
   application:
     name: auto-marriage-backend
   datasource:

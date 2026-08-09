@@ -20,7 +20,7 @@ rounds: 1
 | 7 | Honest coming-soon boundary | FE-FND-09 | ✅ | App and browser journeys end at localized coming-soon screen. |
 | 8 | Responsive/accessibility foundation | FE-FND-10 | ✅ | Skip-link/focus/axe tests, 320px overflow E2E, reviewed baselines. |
 | 9 | Complete English/Telugu slice content | FE-FND-11 | ✅ | Exact resource key parity; bilingual browser/visual tests. |
-| 10 | Generated-client-compatible service ports | FE-FND-12 | ✅ | `api/services.ts`; typed mocks; GAP-015 records integration. |
+| 10 | Generated-client-compatible service ports | FE-FND-12 | ✅ | `api/services.ts`; typed mocks; GAP-018 records integration. |
 | 11 | Credential/privacy boundary | FE-FND-13 | ✅ | No JS credential, safe error tests, console-safe E2E, locale-only persistence. |
 | 12 | Layered Dev/QA foundations | FE-FND-14 | ✅ | 15 Vitest assertions and 8 Playwright cases including axe/visual. |
 | 13 | Runnable independent/aggregate gates | FE-FND-15 | ✅ | `package.json` scripts and `npm run verify`. |
@@ -28,7 +28,7 @@ rounds: 1
 | 15 | Dev type-to-test map matches real files | `test-plan-dev.md` | ✅ | Consolidated map records actual production/test responsibilities. |
 | 16 | Backend boundary preserved | Clarified Q5 | ✅ | No backend/OpenAPI/error-catalog file changed or invented. |
 | 17 | Behavior pins preserved | `docs/context.md` | ✅ | Demo OTP labelled development-only; no registrar/legal action added. |
-| 18 | No silent source TODO/MISSING markers | Gap policy | ✅ | Deferred convergence is documented as GAP-015, not speculative code. |
+| 18 | No silent source TODO/MISSING markers | Gap policy | ✅ | Deferred convergence is documented as GAP-018, not speculative code. |
 
 ## Score breakdown
 
@@ -44,4 +44,3 @@ Score: round(18 / 18 × 100) = 100%
 ## Decision
 
 PASS: implementation gate passed. Proceeded to formal `/sdlc.verify`.
-

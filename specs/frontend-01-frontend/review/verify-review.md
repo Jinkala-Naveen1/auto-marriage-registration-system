@@ -32,10 +32,9 @@ Command: `cd frontend; npm run verify`
 
 ## Quality gaps
 
-- GAP-015: real OpenAPI, backend error mapping, HttpOnly-cookie/CSRF, and integrated session behavior await frontend/backend convergence.
+- GAP-018: real OpenAPI, backend error mapping, HttpOnly-cookie/CSRF, and integrated session behavior await frontend/backend convergence.
 - Manual screen-reader review and government approval of Telugu copy remain QA/product activities.
 
 ## Decision
 
 PASS: scoped frontend compiles, lints, tests, builds, and passes desktop/mobile functional and visual browser gates with no new backend break.
-

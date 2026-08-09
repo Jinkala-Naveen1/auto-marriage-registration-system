@@ -4,6 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.doThrow;
 
+import com.automarriage.draft.ApplicationDraft;
+import com.automarriage.draft.ApplicationPayload;
+import com.automarriage.draft.PartyDraft;
 import com.automarriage.persistence.JdbcApplicationRepository;
 import com.automarriage.persistence.JdbcCertificateRepository;
 import com.automarriage.persistence.JdbcUserRepository;
@@ -36,7 +39,7 @@ class JdbcCertificateRepositoryTest extends PostgresIntegrationTest {
   void createDraftPersistsOneReplayableCertificateForAnApplication() {
     var owner = users.findOrCreateCitizen("9876543211");
     var application = applications.create(
-        owner, Map.of("brideName", "Anita"), Instant.parse("2026-08-09T10:15:30Z"));
+        owner, payload("Anita"), Instant.parse("2026-08-09T10:15:30Z"));
 
     var created = repository.createDraft(application.id());
     var replayed = repository.createDraft(application.id());
@@ -57,9 +60,9 @@ class JdbcCertificateRepositoryTest extends PostgresIntegrationTest {
   void differentApplicationsReceiveDifferentCertificateNumbersAndVerificationCodes() {
     var owner = users.findOrCreateCitizen("9876543212");
     var firstApplication = applications.create(
-        owner, Map.of("brideName", "Anita"), Instant.parse("2026-08-09T10:15:30Z"));
+        owner, payload("Anita"), Instant.parse("2026-08-09T10:15:30Z"));
     var secondApplication = applications.create(
-        owner, Map.of("brideName", "Beena"), Instant.parse("2026-08-09T10:15:31Z"));
+        owner, payload("Beena"), Instant.parse("2026-08-09T10:15:31Z"));
 
     var first = repository.createDraft(firstApplication.id());
     var second = repository.createDraft(secondApplication.id());
@@ -74,7 +77,7 @@ class JdbcCertificateRepositoryTest extends PostgresIntegrationTest {
     var owner = users.findOrCreateCitizen("9876543213");
     var registrar = users.seedRegistrar("9000000000");
     var now = Instant.parse("2026-08-09T10:15:30Z");
-    var draft = applications.create(owner, Map.of("brideName", "Anita"), now);
+    var draft = applications.create(owner, payload("Anita"), now);
     var submitted = applications.transition(
         draft.id(), draft.version(), "DRAFT", "SUBMITTED", "Submitted by citizen", owner,
         now.plusSeconds(1));
@@ -88,5 +91,11 @@ class JdbcCertificateRepositoryTest extends PostgresIntegrationTest {
 
     assertThat(applications.findById(submitted.id()).orElseThrow()).isEqualTo(submitted);
     assertThat(repository.findByApplicationId(submitted.id())).isEmpty();
+  }
+
+  private static ApplicationPayload payload(String brideName) {
+    return new ApplicationPayload(
+        new ApplicationDraft(1, null, new PartyDraft(brideName, null, null, null, null),
+            null, null, null, null), Map.of());
   }
 }

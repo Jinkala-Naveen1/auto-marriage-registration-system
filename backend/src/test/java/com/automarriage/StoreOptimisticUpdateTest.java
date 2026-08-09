@@ -3,6 +3,12 @@ package com.automarriage;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.automarriage.draft.ApplicationPayload;
+import com.automarriage.draft.ApplicationDraft;
+import com.automarriage.draft.MarriageDetailsDraft;
+import com.automarriage.draft.PartyDraft;
+import com.automarriage.draft.WitnessDraft;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.automarriage.persistence.ApplicationRecord;
 import com.automarriage.persistence.ApplicationRepository;
 import com.automarriage.persistence.CertificateRecord;
@@ -11,6 +17,7 @@ import com.automarriage.persistence.StaleApplicationVersionException;
 import com.automarriage.persistence.UserRecord;
 import com.automarriage.persistence.UserRepository;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -54,14 +61,16 @@ class StoreOptimisticUpdateTest {
           citizen,
           applicationId.toString(),
           1L,
-          Map.of("brideName", "Future overwrite")));
+          new ApplicationDraft(1, null,
+              new PartyDraft("Future overwrite", LocalDate.of(2000, 1, 1), null, null, null),
+              completePayload().draft().groom(), completePayload().draft().marriage(),
+              completePayload().draft().witnesses(), null)));
       applications.awaitPausedRead();
 
       var winningSubmission = store.submit(citizen, applicationId.toString());
-      assertThat(winningSubmission)
-          .containsEntry("status", "SUBMITTED")
-          .containsEntry("brideName", "Winning Bride")
-          .containsEntry("version", 1L);
+      assertThat(winningSubmission.status()).isEqualTo("SUBMITTED");
+      assertThat(winningSubmission.draft().bride().legalName()).isEqualTo("Winning Bride");
+      assertThat(winningSubmission.version()).isEqualTo(1L);
 
       applications.resumePausedRead();
 
@@ -72,10 +81,10 @@ class StoreOptimisticUpdateTest {
                 assertThat(cause.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
               }));
 
-      assertThat(store.get(citizen, applicationId.toString()))
-          .containsEntry("status", "SUBMITTED")
-          .containsEntry("brideName", "Winning Bride")
-          .containsEntry("version", 1L);
+      var reloaded = store.get(citizen, applicationId.toString());
+      assertThat(reloaded.status()).isEqualTo("SUBMITTED");
+      assertThat(reloaded.draft().bride().legalName()).isEqualTo("Winning Bride");
+      assertThat(reloaded.version()).isEqualTo(1L);
     } finally {
       applications.resumePausedRead();
       executor.shutdownNow();
@@ -121,20 +130,20 @@ class StoreOptimisticUpdateTest {
     }
   }
 
-  private static Map<String, Object> completePayload() {
-    var payload = new LinkedHashMap<String, Object>();
-    payload.put("brideName", "Winning Bride");
-    payload.put("groomName", "Winning Groom");
-    payload.put("brideDateOfBirth", "2000-01-01");
-    payload.put("groomDateOfBirth", "1999-01-01");
-    payload.put("marriageDate", "2026-08-09");
-    payload.put("venue", "Bengaluru");
-    payload.put("address", "1 Example Road");
-    payload.put("witnesses", List.of(Map.of("name", "One"), Map.of("name", "Two")));
-    payload.put(
-        "documentTypes",
+  private static ApplicationPayload completePayload() {
+    var draft = new ApplicationDraft(
+        1,
+        null,
+        new PartyDraft("Winning Bride", LocalDate.of(2000, 1, 1), null, null, null),
+        new PartyDraft("Winning Groom", LocalDate.of(1999, 1, 1), null, null, null),
+        new MarriageDetailsDraft(LocalDate.of(2026, 8, 9), "1 Example Road", "Bengaluru", null, null),
+        List.of(
+            new WitnessDraft(null, "One", null, null, null),
+            new WitnessDraft(null, "Two", null, null, null)),
+        null);
+    var documents = new ObjectMapper().valueToTree(
         List.of("BRIDE_ID", "GROOM_ID", "WITNESS_ID", "MARRIAGE_PHOTO"));
-    return payload;
+    return new ApplicationPayload(draft, Map.of("documentTypes", documents));
   }
 
   private static final class RacingApplicationRepository implements ApplicationRepository {
@@ -165,7 +174,7 @@ class StoreOptimisticUpdateTest {
 
     @Override
     public ApplicationRecord create(
-        UserRecord owner, Map<String, Object> payload, Instant createdAt) {
+        UserRecord owner, ApplicationPayload payload, Instant createdAt) {
       throw new UnsupportedOperationException();
     }
 
@@ -198,14 +207,14 @@ class StoreOptimisticUpdateTest {
 
     @Override
     public synchronized ApplicationRecord updatePayload(
-        UUID id, long expectedVersion, Map<String, Object> payload, Instant updatedAt) {
+        UUID id, long expectedVersion, ApplicationPayload payload, Instant updatedAt) {
       requireCurrent(id, expectedVersion);
       current = new ApplicationRecord(
           current.id(),
           current.applicationNumber(),
           current.ownerId(),
           current.status(),
-          new LinkedHashMap<>(payload),
+          payload,
           current.version() + 1,
           current.createdAt(),
           updatedAt,

@@ -2,6 +2,16 @@ package com.automarriage;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.automarriage.api.ApplicationHistoryItem;
+import com.automarriage.draft.ApplicationDraft;
+import com.automarriage.draft.ApplicationPayload;
+import com.automarriage.draft.MarriageDetailsDraft;
+import com.automarriage.draft.PartyDraft;
+import com.automarriage.draft.WitnessDraft;
+import com.automarriage.persistence.ApplicationRepository;
+import com.automarriage.persistence.UserRepository;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -18,7 +28,7 @@ class PersistenceRestartTest extends PostgresIntegrationTest {
     String applicationId;
     String applicationNumber;
     String verificationCode;
-    List<Map<String, Object>> history;
+    List<ApplicationHistoryItem> history;
 
     try (var first = startContext()) {
       var store = first.getBean(Store.class);
@@ -27,13 +37,14 @@ class PersistenceRestartTest extends PostgresIntegrationTest {
       var registrarLogin = store.login("9000000000", "123456");
       var registrar = store.user("Bearer " + registrarLogin.get("token"));
 
-      var created = store.create(citizen, completeApplication());
-      applicationId = (String) created.get("id");
-      applicationNumber = (String) created.get("applicationNumber");
+      var owner = first.getBean(UserRepository.class).findById(java.util.UUID.fromString(citizen.id())).orElseThrow();
+      var created = first.getBean(ApplicationRepository.class).create(owner, completeApplication(), Instant.now());
+      applicationId = created.id().toString();
+      applicationNumber = created.applicationNumber();
       userId = (String) citizenLogin.get("userId");
       store.submit(citizen, applicationId);
       var approved = store.decide(registrar, applicationId, "approve", null);
-      history = history(approved);
+      history = approved.history();
       verificationCode = (String) store.certificate(citizen, applicationId).get("verificationCode");
     }
 
@@ -44,11 +55,10 @@ class PersistenceRestartTest extends PostgresIntegrationTest {
       var reloaded = store.get(citizen, applicationId);
 
       assertThat(login).containsEntry("userId", userId);
-      assertThat(reloaded)
-          .containsEntry("id", applicationId)
-          .containsEntry("applicationNumber", applicationNumber)
-          .containsEntry("status", "APPROVED")
-          .containsEntry("history", history);
+      assertThat(reloaded.id().toString()).isEqualTo(applicationId);
+      assertThat(reloaded.applicationNumber()).isEqualTo(applicationNumber);
+      assertThat(reloaded.status()).isEqualTo("APPROVED");
+      assertThat(reloaded.history()).isEqualTo(history);
       assertThat(store.verify(verificationCode))
           .containsEntry("applicationId", applicationId)
           .containsEntry("verificationCode", verificationCode);
@@ -64,24 +74,15 @@ class PersistenceRestartTest extends PostgresIntegrationTest {
             "--spring.datasource.password=" + POSTGRES.getPassword());
   }
 
-  private static Map<String, Object> completeApplication() {
-    var payload = new LinkedHashMap<String, Object>();
-    payload.put("brideName", "Restart Bride");
-    payload.put("brideDateOfBirth", LocalDate.now().minusYears(25).toString());
-    payload.put("groomName", "Restart Groom");
-    payload.put("groomDateOfBirth", LocalDate.now().minusYears(27).toString());
-    payload.put("marriageDate", LocalDate.now().minusDays(2).toString());
-    payload.put("venue", "Hyderabad");
-    payload.put("address", "Telangana");
-    payload.put("witnesses", List.of(
-        Map.of("name", "Witness One"), Map.of("name", "Witness Two")));
-    payload.put(
-        "documentTypes", List.of("BRIDE_ID", "GROOM_ID", "WITNESS_ID", "MARRIAGE_PHOTO"));
-    return payload;
-  }
-
-  @SuppressWarnings("unchecked")
-  private static List<Map<String, Object>> history(Map<String, Object> application) {
-    return (List<Map<String, Object>>) application.get("history");
+  private static ApplicationPayload completeApplication() {
+    var draft = new ApplicationDraft(1, null,
+        new PartyDraft("Restart Bride", LocalDate.now().minusYears(25), null, null, null),
+        new PartyDraft("Restart Groom", LocalDate.now().minusYears(27), null, null, null),
+        new MarriageDetailsDraft(LocalDate.now().minusDays(2), "Telangana", "Hyderabad", null, null),
+        List.of(new WitnessDraft(null, "Witness One", null, null, null),
+            new WitnessDraft(null, "Witness Two", null, null, null)), null);
+    var documents = new ObjectMapper().valueToTree(
+        List.of("BRIDE_ID", "GROOM_ID", "WITNESS_ID", "MARRIAGE_PHOTO"));
+    return new ApplicationPayload(draft, Map.of("documentTypes", documents));
   }
 }

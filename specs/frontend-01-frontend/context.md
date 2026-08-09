@@ -24,7 +24,7 @@ solution-doc: `docs/proposals/Frontend Web Product Requirements Document.md`
 | tasks | complete | 27 MVP implementation tasks, 26 Dev verification entries, and 3 explicit deferred gap tasks created with dependencies and parallel opportunities. |
 | implement | complete | React/Vite citizen foundation delivered; all 27 MVP tasks and 26 Dev verification entries reconciled, with three out-of-scope gaps deferred. |
 | verify | complete | `npm run verify`: typecheck/lint/build clean; 15 Vitest and 8 Playwright cases passed. Inherited backend baseline also passed 27 tests. |
-| sync | complete | Root/frontend READMEs, durable design, coverage, GAP-015, live context, and review artifacts synchronized. No backend contract changelog changed. |
+| sync | complete | Root/frontend READMEs, durable design, coverage, GAP-018, live context, and review artifacts synchronized. No backend contract changelog changed. |
 
 ## Decisions made
 

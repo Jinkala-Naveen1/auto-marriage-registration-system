@@ -61,6 +61,5 @@ frontend/e2e/
 ## Exit status
 
 - Every implemented production responsibility has real test or build evidence.
-- Backend operation IDs/error codes and actual HttpOnly-cookie/CSRF integration remain GAP-015 and are not falsely marked covered.
+- Backend operation IDs/error codes and actual HttpOnly-cookie/CSRF integration remain GAP-018 and are not falsely marked covered.
 - Manual screen-reader review and government copy approval remain QA activities, not Dev-suite claims.
-
