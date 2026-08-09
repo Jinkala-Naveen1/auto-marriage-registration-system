@@ -28,7 +28,7 @@ implementation-plan: `docs/superpowers/plans/2026-08-09-platform-foundation-post
 - AC-2.3: optimistic concurrency rejects stale application updates.
 - AC-18.2: integration tests exercise migrations and persistence against PostgreSQL.
 - AC-18.4: implementation, tests, gaps, and dependent documentation remain synchronized.
-- Preserve current `/api` paths and response fields except for adding the application `version` field and requiring `If-Match` on application PUT.
+- Preserve current `/api` paths and response fields except for adding the application `version` field, returning `updatedAt` consistently on application records, and requiring `If-Match` on application PUT.
 - Keep bearer tokens process-local during this slice while persisting stable user identities.
 
 ### Out of scope
@@ -46,7 +46,7 @@ implementation-plan: `docs/superpowers/plans/2026-08-09-platform-foundation-post
 | AC-2.3 | A stale application update is rejected with HTTP 409 and cannot overwrite a newer version. | active | PUT requires a quoted numeric `If-Match`; missing header returns 428 and malformed header returns 400. |
 | AC-18.2 | Repository, migration, restart, and API tests run against PostgreSQL rather than H2 compatibility mode. | active | Testcontainers PostgreSQL is the integration harness. |
 | AC-18.4 | README, Dev-track mappings, implementation gaps, and live context are synchronized with verified behavior. | active | `docs/context.md` changes only during `/sdlc.sync`. |
-| PIN-1 | Existing `/api` routes and response fields remain compatible, except for the explicit version/If-Match concurrency contract. | active | Current API tests remain green after migration. |
+| PIN-1 | Existing `/api` routes and response fields remain compatible, except for the explicit version/`updatedAt`/If-Match additions. | active | Current API tests remain green after migration. |
 | PIN-2 | Registrar approval remains explicit and only creates a draft certificate; no legal-validity claim is introduced. | active | Existing prototype disclaimer remains. |
 | PIN-3 | Bearer tokens remain process-local and development OTP behavior remains unchanged in this persistence slice. | active | Identity hardening is a separate capability. |
 

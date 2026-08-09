@@ -121,4 +121,33 @@ class JdbcApplicationRepositoryTest extends PostgresIntegrationTest {
         created.id(), created.version(), Map.of("brideName", "Stale"), now.plusSeconds(2)))
         .isInstanceOf(StaleApplicationVersionException.class);
   }
+
+  @Test
+  void updatePayloadRejectsMatchingVersionAfterApplicationIsSubmitted() {
+    var owner = users.findOrCreateCitizen("9876543206");
+    var now = Instant.parse("2026-08-09T10:15:30Z");
+    var created = repository.create(owner, Map.of("brideName", "Winning Bride"), now);
+    var submitted = repository.transition(
+        created.id(),
+        created.version(),
+        "DRAFT",
+        "SUBMITTED",
+        "Submitted by citizen",
+        owner,
+        now.plusSeconds(1));
+
+    assertThatThrownBy(() -> repository.updatePayload(
+        submitted.id(),
+        submitted.version(),
+        Map.of("brideName", "Future overwrite"),
+        now.plusSeconds(2)))
+        .isInstanceOf(StaleApplicationVersionException.class);
+
+    assertThat(repository.findById(created.id()).orElseThrow())
+        .satisfies(reloaded -> {
+          assertThat(reloaded.status()).isEqualTo("SUBMITTED");
+          assertThat(reloaded.payload()).containsEntry("brideName", "Winning Bride");
+          assertThat(reloaded.version()).isEqualTo(submitted.version());
+        });
+  }
 }

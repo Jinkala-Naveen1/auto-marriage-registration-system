@@ -56,6 +56,20 @@ class OptimisticUpdateApiTest extends PostgresIntegrationTest {
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
   }
 
+  @Test
+  void outOfRangeIfMatchReturnsBadRequest() {
+    String token = login("9333333334");
+    var created = post("/api/applications", Map.of("brideName", "First"), token);
+
+    var response = put(
+        (String) created.get("id"),
+        Map.of("brideName", "Updated"),
+        token,
+        "\"9223372036854775808\"");
+
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+  }
+
   private String login(String mobile) {
     return (String) post(
         "/api/auth/verify-otp", Map.of("mobileNumber", mobile, "otp", "123456"), null)

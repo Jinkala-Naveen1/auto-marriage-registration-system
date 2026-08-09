@@ -19,6 +19,7 @@ and zero errors.
 | `persistence.JdbcUserRepository` | Persistent citizen and registrar identity lookup/creation | Bearer tokens remain outside this adapter. |
 | `persistence.JdbcApplicationRepository` | Application payload, lifecycle history, and optimistic version persistence | Restart behavior is also exercised at the application level. |
 | `persistence.JdbcCertificateRepository` | Durable, replayable draft certificate storage and verification lookup | Restart behavior is also exercised at the application level. |
+| `persistence` repository ports | Typed persistence contracts consumed by the service layer | Covered without a database by `RepositoryContractTest`. |
 | `Store` | Repository-backed application behavior and process-local authentication sessions | The service keeps tokens in memory by scope. |
 | `ApiController` optimistic PUT | `If-Match` parsing and stale-write HTTP response behavior | Limited API contract change for this slice. |
 
@@ -29,8 +30,9 @@ and zero errors.
 | `JdbcUserRepository` | `JdbcUserRepositoryTest` | PostgreSQL integration | AC-16.1 / dev-002 | persistent user creation and lookup | done |
 | `JdbcApplicationRepository` | `JdbcApplicationRepositoryTest`; `PersistenceRestartTest` | PostgreSQL integration; restart integration | AC-16.1, AC-18.2 / dev-002 | durable application, history, and version state | done |
 | `JdbcCertificateRepository` | `JdbcCertificateRepositoryTest`; `PersistenceRestartTest` | PostgreSQL integration; restart integration | AC-16.1, AC-18.2 / dev-002 | durable draft-certificate and verification lookup | done |
-| `Store` | `AuthApiTest`; `EndToEndApiTest` | HTTP integration | PIN-1, PIN-3 / dev-002 | login/session behavior; prototype workflow | done |
-| `ApiController` optimistic PUT | `OptimisticUpdateApiTest` | HTTP integration | AC-2.3 / dev-002 | `PUT /api/applications/{id}` precondition and stale-update handling | done |
+| Repository ports | `RepositoryContractTest` | Unit contract | AC-18.4 / dev-002 | typed adapter boundary | done |
+| `Store` | `AuthApiTest`; `EndToEndApiTest`; `StoreOptimisticUpdateTest` | HTTP integration; deterministic unit concurrency | AC-2.3, PIN-1, PIN-3 / dev-002 | login/session behavior; prototype workflow; future-version race rejection | done |
+| `ApiController` optimistic PUT | `OptimisticUpdateApiTest` | HTTP integration | AC-2.3 / dev-002 | `PUT /api/applications/{id}` missing, malformed, out-of-range, stale, and successful preconditions | done |
 
 ## `src/test/` layout
 
@@ -41,10 +43,12 @@ backend/src/test/java/com/automarriage/
   OptimisticUpdateApiTest.java
   PersistenceRestartTest.java
   PostgresIntegrationTest.java
+  StoreOptimisticUpdateTest.java
   persistence/
     JdbcApplicationRepositoryTest.java
     JdbcCertificateRepositoryTest.java
     JdbcUserRepositoryTest.java
+    RepositoryContractTest.java
 ```
 
 ## Environments
@@ -63,4 +67,6 @@ separate persisted PostgreSQL volume for operator runs.
 
 Bearer tokens remain memory-resident. Production OTP and identity/access,
 object storage, OCR, signing/legal issuance, and government integrations remain
-open implementation gaps; see `docs/implementation/gaps.md`.
+open implementation gaps; see `docs/implementation/gaps.md`. Final-review minor
+technical risks and their fixed/deferred disposition are recorded in
+`.superpowers/sdd/2026-08-09-platform-foundation-postgresql-persistence/final-fix-report.md`.

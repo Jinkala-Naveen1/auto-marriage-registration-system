@@ -76,7 +76,8 @@ public class JdbcApplicationRepository implements ApplicationRepository {
       UUID id, long expectedVersion, Map<String, Object> payload, Instant updatedAt) {
     var updated = jdbc.update(
         "update marriage_applications set payload = cast(? as jsonb), updated_at = ?, "
-            + "version = version + 1 where id = ? and version = ?",
+            + "version = version + 1 where id = ? and version = ? "
+            + "and status in ('DRAFT', 'CORRECTION_REQUESTED')",
         json(editablePayload(payload)), timestamp(updatedAt), id, expectedVersion);
     requireUpdated(updated);
     return require(id);

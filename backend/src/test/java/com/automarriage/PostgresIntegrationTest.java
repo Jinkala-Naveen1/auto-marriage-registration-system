@@ -15,7 +15,7 @@ abstract class PostgresIntegrationTest {
     System.setProperty("api.version", "1.41");
   }
 
-  static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine");
+  static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17-alpine");
 
   static {
     POSTGRES.start();

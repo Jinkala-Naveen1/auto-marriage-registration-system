@@ -82,13 +82,15 @@ class Store {
     var current = owned(user, id);
     if (!Set.of("DRAFT","CORRECTION_REQUESTED").contains(current.status()))
       conflict("Application cannot be edited");
+    if (expectedVersion != current.version())
+      throw stale(new StaleApplicationVersionException());
     var payload = new LinkedHashMap<>(current.payload());
     body.forEach((key, value) -> {
       if (!serverField(key)) payload.put(key, value);
     });
     try {
       return application(applicationRepository.updatePayload(
-          current.id(), expectedVersion, payload, Instant.now()));
+          current.id(), current.version(), payload, Instant.now()));
     } catch (StaleApplicationVersionException e) {
       throw stale(e);
     }
