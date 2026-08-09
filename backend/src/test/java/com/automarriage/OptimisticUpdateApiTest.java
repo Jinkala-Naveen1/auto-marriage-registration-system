@@ -23,24 +23,26 @@ class OptimisticUpdateApiTest extends PostgresIntegrationTest {
   @Test
   void quotedVersionAllowsOneUpdateAndRejectsAStaleRetry() {
     String token = login("9333333331");
-    var created = post("/api/applications", Map.of("brideName", "First"), token);
+    var created = post("/api/applications", draft("First"), token);
     String id = (String) created.get("id");
 
-    var first = put(id, Map.of("brideName", "Updated"), token, "\"0\"");
-    var stale = put(id, Map.of("brideName", "Stale"), token, "\"0\"");
+    var first = put(id, draft("Updated"), token, "\"0\"");
+    var stale = put(id, draft("Stale"), token, "\"0\"");
 
     assertThat(first.getStatusCode()).isEqualTo(HttpStatus.OK);
-    assertThat(first.getBody()).containsEntry("brideName", "Updated").containsEntry("version", 1);
+    assertThat(first.getBody()).containsEntry("version", 1);
+    var bride = (Map<?, ?>) ((Map<?, ?>) first.getBody().get("draft")).get("bride");
+    assertThat(bride.get("legalName")).isEqualTo("Updated");
     assertThat(stale.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
   }
 
   @Test
   void missingIfMatchReturnsPreconditionRequired() {
     String token = login("9333333332");
-    var created = post("/api/applications", Map.of("brideName", "First"), token);
+    var created = post("/api/applications", draft("First"), token);
 
     var response = put(
-        (String) created.get("id"), Map.of("brideName", "Updated"), token, null);
+        (String) created.get("id"), draft("Updated"), token, null);
 
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.PRECONDITION_REQUIRED);
   }
@@ -48,10 +50,10 @@ class OptimisticUpdateApiTest extends PostgresIntegrationTest {
   @Test
   void malformedIfMatchReturnsBadRequest() {
     String token = login("9333333333");
-    var created = post("/api/applications", Map.of("brideName", "First"), token);
+    var created = post("/api/applications", draft("First"), token);
 
     var response = put(
-        (String) created.get("id"), Map.of("brideName", "Updated"), token, "0");
+        (String) created.get("id"), draft("Updated"), token, "0");
 
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
   }
@@ -59,15 +61,19 @@ class OptimisticUpdateApiTest extends PostgresIntegrationTest {
   @Test
   void outOfRangeIfMatchReturnsBadRequest() {
     String token = login("9333333334");
-    var created = post("/api/applications", Map.of("brideName", "First"), token);
+    var created = post("/api/applications", draft("First"), token);
 
     var response = put(
         (String) created.get("id"),
-        Map.of("brideName", "Updated"),
+        draft("Updated"),
         token,
         "\"9223372036854775808\"");
 
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+  }
+
+  private static Map<String, Object> draft(String brideName) {
+    return Map.of("schemaVersion", 1, "bride", Map.of("legalName", brideName));
   }
 
   private String login(String mobile) {

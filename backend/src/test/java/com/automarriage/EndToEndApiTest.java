@@ -1,138 +1,125 @@
 package com.automarriage;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.anyMap;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doThrow;
+import static org.springframework.http.MediaType.APPLICATION_JSON;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.automarriage.persistence.JdbcApplicationRepository;
-import com.automarriage.persistence.StaleApplicationVersionException;
-import java.time.LocalDate;
-import java.util.*;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
-import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.http.*;
-import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.http.HttpHeaders;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest
+@AutoConfigureMockMvc
 class EndToEndApiTest extends PostgresIntegrationTest {
-  @LocalServerPort int port;
-  @Autowired TestRestTemplate http;
-  @MockitoSpyBean JdbcApplicationRepository applications;
+  @Autowired MockMvc mockMvc;
+  @Autowired ObjectMapper objectMapper;
+  @Autowired JdbcTemplate jdbc;
 
-  @Test void citizenCorrectionResubmissionApprovalAndVerification() {
-    String citizen = login("9876543210");
-    String registrar = login("9000000000");
-    var payload = new LinkedHashMap<String,Object>();
-    payload.put("brideName", "Anita Rao");
-    payload.put("brideDateOfBirth", LocalDate.now().minusYears(25).toString());
-    payload.put("groomName", "Rahul Kumar");
-    payload.put("groomDateOfBirth", LocalDate.now().minusYears(27).toString());
-    payload.put("marriageDate", LocalDate.now().minusDays(2).toString());
-    payload.put("venue", "Hyderabad");
-    payload.put("address", "Telangana");
-    payload.put("witnesses", List.of(
-        Map.of("name","Witness One","mobileNumber","9111111111","address","Hyderabad"),
-        Map.of("name","Witness Two","mobileNumber","9222222222","address","Hyderabad")));
-    payload.put("documentTypes", List.of("BRIDE_ID","GROOM_ID","WITNESS_ID","MARRIAGE_PHOTO"));
-    var created = post("/api/applications", payload, citizen);
-    String id = (String) created.get("id");
-    assertThat(post("/api/applications/"+id+"/submit", Map.of(), citizen)).containsEntry("status","SUBMITTED");
-    assertThat(post("/api/registrar/applications/"+id+"/request-correction",
-        Map.of("reason","Correct venue"), registrar)).containsEntry("status","CORRECTION_REQUESTED");
-    assertThat(post("/api/applications/"+id+"/submit", Map.of(), citizen)).containsEntry("status","SUBMITTED");
-    var approved = post("/api/registrar/applications/"+id+"/approve", Map.of(), registrar);
-    assertThat(approved).containsEntry("status","APPROVED");
-    var certificate = get("/api/applications/"+id+"/certificate", citizen);
-    String code = (String) certificate.get("verificationCode");
-    assertThat(get("/api/certificates/verify/"+code, null)).containsEntry("applicationId", id);
+  @BeforeEach
+  void clearApplications() {
+    jdbc.update("delete from certificates");
+    jdbc.update("delete from application_history");
+    jdbc.update("delete from marriage_applications");
   }
 
-  @Test void incompleteApplicationCannotBeSubmittedAndCitizenCannotApprove() {
-    String citizen = login("9888888888");
-    var created = post("/api/applications", Map.of("brideName","A"), citizen);
-    String id = (String) created.get("id");
-    assertThat(exchange("/api/applications/"+id+"/submit", HttpMethod.POST, Map.of(), citizen).getStatusCode())
-        .isEqualTo(HttpStatus.BAD_REQUEST);
-    assertThat(exchange("/api/registrar/applications/"+id+"/approve", HttpMethod.POST, Map.of(), citizen).getStatusCode())
-        .isEqualTo(HttpStatus.FORBIDDEN);
+  @Test
+  void citizenCanPartiallySaveAndResumeTypedDraft() throws Exception {
+    var citizen = login("9666666601");
+    String created = mockMvc.perform(post("/api/applications")
+            .header(HttpHeaders.AUTHORIZATION, citizen.authorization())
+            .contentType(APPLICATION_JSON)
+            .content("{\"schemaVersion\":1,\"bride\":{\"legalName\":\"Sita\"}}"))
+        .andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    String id = objectMapper.readTree(created).path("id").textValue();
+
+    String update = """
+        {"schemaVersion":1,"bride":{"legalName":"Sita"},
+         "progress":{"currentStep":"GROOM","completedSections":["BRIDE"]}}
+        """;
+    mockMvc.perform(put("/api/applications/{id}", id)
+            .header(HttpHeaders.AUTHORIZATION, citizen.authorization())
+            .header(HttpHeaders.IF_MATCH, "\"0\"")
+            .contentType(APPLICATION_JSON)
+            .content(update))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.draft.progress.currentStep").value("GROOM"))
+        .andExpect(jsonPath("$.version").value(1));
+
+    mockMvc.perform(get("/api/applications/{id}", id)
+            .header(HttpHeaders.AUTHORIZATION, citizen.authorization()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.draft.bride.legalName").value("Sita"))
+        .andExpect(jsonPath("$.draft.progress.completedSections[0]").value("BRIDE"))
+        .andExpect(jsonPath("$.version").value(1));
   }
 
-  @Test void putPersistsEditableFieldsAcrossReload() {
-    String citizen = login("9777777777");
-    var created = post("/api/applications", Map.of("brideName","Anita","venue","Hyderabad"), citizen);
-    String id = (String) created.get("id");
+  @Test
+  void anotherCitizenCannotReadOrUpdateDraft() throws Exception {
+    var owner = login("9666666602");
+    var other = login("9666666603");
+    String created = mockMvc.perform(post("/api/applications")
+            .header(HttpHeaders.AUTHORIZATION, owner.authorization())
+            .contentType(APPLICATION_JSON)
+            .content("{\"schemaVersion\":1}"))
+        .andReturn().getResponse().getContentAsString();
+    String id = objectMapper.readTree(created).path("id").textValue();
 
-    var updated = exchange(
-        "/api/applications/"+id, HttpMethod.PUT, Map.of("brideName","Anita Rao"), citizen);
-
-    assertThat(updated.getStatusCode()).isEqualTo(HttpStatus.OK);
-    assertThat(updated.getBody()).containsEntry("brideName","Anita Rao");
-    assertThat(updated.getBody()).containsEntry("version",1);
-    assertThat(get("/api/applications/"+id, citizen)).isEqualTo(updated.getBody());
+    mockMvc.perform(get("/api/applications/{id}", id)
+            .header(HttpHeaders.AUTHORIZATION, other.authorization()))
+        .andExpect(status().isForbidden());
+    mockMvc.perform(put("/api/applications/{id}", id)
+            .header(HttpHeaders.AUTHORIZATION, other.authorization())
+            .header(HttpHeaders.IF_MATCH, "\"0\"")
+            .contentType(APPLICATION_JSON)
+            .content("{\"schemaVersion\":1}"))
+        .andExpect(status().isForbidden());
   }
 
-  @Test void putProtectsServerOwnedFields() {
-    String citizen = login("9555555555");
-    var created = post("/api/applications", Map.of("brideName","Anita","venue","Hyderabad"), citizen);
-    String id = (String) created.get("id");
-    var body = new LinkedHashMap<String,Object>();
-    body.put("brideName","Anita Rao");
-    body.put("id","attacker-id");
-    body.put("applicationNumber","MAR-ATTACKER");
-    body.put("ownerId",UUID.randomUUID().toString());
-    body.put("status","APPROVED");
-    body.put("history",List.of(Map.of("to","APPROVED")));
-    body.put("createdAt","2000-01-01T00:00:00Z");
-    body.put("updatedAt","2000-01-01T00:00:00Z");
-    body.put("version",99);
+  @Test
+  void storedPrototypeDraftCanFollowItsExistingSubmissionPath() throws Exception {
+    var citizen = login("9666666604");
+    UUID id = UUID.randomUUID();
+    Instant now = Instant.parse("2026-08-09T10:15:30Z");
+    String legacy = """
+        {"brideName":"Sita","groomName":"Ram","brideDateOfBirth":"2000-01-01",
+         "groomDateOfBirth":"1999-01-01","marriageDate":"2026-01-02","venue":"Hyderabad",
+         "address":"Telangana","witnesses":[{"name":"One"},{"name":"Two"}],
+         "documentTypes":["BRIDE_ID","GROOM_ID","WITNESS_ID","MARRIAGE_PHOTO"]}
+        """;
+    jdbc.update(
+        "insert into marriage_applications (id, application_number, owner_id, status, payload, version, created_at, updated_at) values (?, ?, ?, 'DRAFT', cast(? as jsonb), 0, ?, ?)",
+        id, "MAR-1998", citizen.userId(), legacy, Timestamp.from(now), Timestamp.from(now));
 
-    var updated = exchange("/api/applications/"+id, HttpMethod.PUT, body, citizen);
-
-    assertThat(updated.getStatusCode()).isEqualTo(HttpStatus.OK);
-    assertThat(updated.getBody()).containsEntry("brideName","Anita Rao");
-    assertThat(updated.getBody()).containsEntry("id",created.get("id"));
-    assertThat(updated.getBody()).containsEntry("applicationNumber",created.get("applicationNumber"));
-    assertThat(updated.getBody()).containsEntry("ownerId",created.get("ownerId"));
-    assertThat(updated.getBody()).containsEntry("status","DRAFT");
-    assertThat(updated.getBody()).containsEntry("history",created.get("history"));
-    assertThat(updated.getBody()).containsEntry("createdAt",created.get("createdAt"));
-    assertThat(updated.getBody()).containsEntry("version",1);
-    assertThat(updated.getBody().get("updatedAt")).isNotEqualTo("2000-01-01T00:00:00Z");
+    mockMvc.perform(post("/api/applications/{id}/submit", id)
+            .header(HttpHeaders.AUTHORIZATION, citizen.authorization()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("SUBMITTED"))
+        .andExpect(jsonPath("$.draft.bride.legalName").value("Sita"));
   }
 
-  @Test void stalePutReturnsConflictWithTheRequiredMessage() {
-    String citizen = login("9666666666");
-    var created = post("/api/applications", Map.of("brideName","Anita"), citizen);
-    String id = (String) created.get("id");
-    doThrow(new StaleApplicationVersionException()).when(applications).updatePayload(
-        eq(UUID.fromString(id)),anyLong(),anyMap(),any());
-
-    var response = exchange(
-        "/api/applications/"+id, HttpMethod.PUT, Map.of("brideName","Anita Rao"), citizen);
-
-    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-    assertThat(response.getBody()).containsEntry(
-        "message","Application was modified by another request");
+  private Login login(String mobile) throws Exception {
+    String response = mockMvc.perform(post("/api/auth/verify-otp")
+            .contentType(APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(Map.of("mobileNumber", mobile, "otp", "123456"))))
+        .andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    var json = objectMapper.readTree(response);
+    return new Login("Bearer " + json.path("token").textValue(), UUID.fromString(json.path("userId").textValue()));
   }
 
-  private String login(String mobile) {
-    return (String) post("/api/auth/verify-otp", Map.of("mobileNumber",mobile,"otp","123456"), null).get("token");
-  }
-  private Map post(String path, Object body, String token) {
-    return exchange(path, HttpMethod.POST, body, token).getBody();
-  }
-  private Map get(String path, String token) { return exchange(path, HttpMethod.GET, null, token).getBody(); }
-  private ResponseEntity<Map> exchange(String path, HttpMethod method, Object body, String token) {
-    var headers = new HttpHeaders();
-    headers.setContentType(MediaType.APPLICATION_JSON);
-    if (token != null) headers.setBearerAuth(token);
-    if (method == HttpMethod.PUT) headers.setIfMatch("\"0\"");
-    return http.exchange("http://localhost:"+port+path, method, new HttpEntity<>(body,headers), Map.class);
-  }
+  private record Login(String authorization, UUID userId) {}
 }

@@ -1,5 +1,6 @@
 package com.automarriage.persistence;
 
+import com.automarriage.draft.ApplicationPayload;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -10,7 +11,7 @@ public record ApplicationRecord(
     String applicationNumber,
     UUID ownerId,
     String status,
-    Map<String, Object> payload,
+    ApplicationPayload payload,
     long version,
     Instant createdAt,
     Instant updatedAt,
