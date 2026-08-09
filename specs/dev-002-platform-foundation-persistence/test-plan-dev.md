@@ -9,7 +9,7 @@
 This completed Dev-track map covers the `dev-002` PostgreSQL persistence slice:
 Flyway-backed durable prototype domain state (AC-16.1), optimistic application
 updates (AC-2.3), PostgreSQL integration testing (AC-18.2), and synchronized
-evidence (AC-18.4). The supplied central suite result is 24 tests, zero failures,
+evidence (AC-18.4). The supplied central suite result is 27 tests, zero failures,
 and zero errors.
 
 ## Production types under test
@@ -61,7 +61,7 @@ separate persisted PostgreSQL volume for operator runs.
 
 - Every production adapter or service in this delivery slice has mapped, completed test evidence.
 - Tests invoke real production types against PostgreSQL where persistence behavior is asserted.
-- Supplied central verification evidence reports 24 tests, zero failures, and zero errors.
+- Supplied central verification evidence reports 27 tests, zero failures, and zero errors.
 
 ## Risks / deferred items
 

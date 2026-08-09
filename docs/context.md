@@ -64,7 +64,7 @@ None. `dev-002-platform-foundation-persistence` completed on 2026-08-09.
 
 | Track | State |
 |---|---|
-| Dev | Completed for `dev-002`; `specs/dev-002-platform-foundation-persistence/test-plan-dev.md` maps implemented production types to PostgreSQL-backed tests. Supplied verification evidence reports 24 tests with zero failures and zero errors. |
+| Dev | Completed for `dev-002`; `specs/dev-002-platform-foundation-persistence/test-plan-dev.md` maps implemented production types to PostgreSQL-backed tests. Supplied verification evidence reports 27 tests with zero failures and zero errors. |
 | QA | Not selected for `dev-002`. |
 
 ## SDLC entry points
