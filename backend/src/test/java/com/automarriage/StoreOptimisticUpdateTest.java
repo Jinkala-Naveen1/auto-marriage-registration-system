@@ -61,14 +61,16 @@ class StoreOptimisticUpdateTest {
           citizen,
           applicationId.toString(),
           1L,
-          Map.of("brideName", "Future overwrite")));
+          new ApplicationDraft(1, null,
+              new PartyDraft("Future overwrite", LocalDate.of(2000, 1, 1), null, null, null),
+              completePayload().draft().groom(), completePayload().draft().marriage(),
+              completePayload().draft().witnesses(), null)));
       applications.awaitPausedRead();
 
       var winningSubmission = store.submit(citizen, applicationId.toString());
-      assertThat(winningSubmission)
-          .containsEntry("status", "SUBMITTED")
-          .containsEntry("brideName", "Winning Bride")
-          .containsEntry("version", 1L);
+      assertThat(winningSubmission.status()).isEqualTo("SUBMITTED");
+      assertThat(winningSubmission.draft().bride().legalName()).isEqualTo("Winning Bride");
+      assertThat(winningSubmission.version()).isEqualTo(1L);
 
       applications.resumePausedRead();
 
@@ -79,10 +81,10 @@ class StoreOptimisticUpdateTest {
                 assertThat(cause.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
               }));
 
-      assertThat(store.get(citizen, applicationId.toString()))
-          .containsEntry("status", "SUBMITTED")
-          .containsEntry("brideName", "Winning Bride")
-          .containsEntry("version", 1L);
+      var reloaded = store.get(citizen, applicationId.toString());
+      assertThat(reloaded.status()).isEqualTo("SUBMITTED");
+      assertThat(reloaded.draft().bride().legalName()).isEqualTo("Winning Bride");
+      assertThat(reloaded.version()).isEqualTo(1L);
     } finally {
       applications.resumePausedRead();
       executor.shutdownNow();

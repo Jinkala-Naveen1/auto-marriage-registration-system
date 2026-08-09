@@ -1,5 +1,8 @@
 package com.automarriage;
 
+import com.automarriage.api.ApplicationResponse;
+import com.automarriage.api.ApplicationSummary;
+import com.automarriage.draft.ApplicationDraft;
 import java.util.*;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
@@ -24,28 +27,28 @@ class ApiController {
   Store.User me(@RequestHeader(value="Authorization",required=false) String auth) { return store.user(auth); }
 
   @PostMapping("/applications")
-  Map<String,Object> create(@RequestHeader("Authorization") String auth,@RequestBody Map<String,Object> body) {
+  ApplicationResponse create(@RequestHeader("Authorization") String auth,@RequestBody ApplicationDraft body) {
     return store.create(store.user(auth),body);
   }
   @GetMapping("/applications/mine")
-  List<Map<String,Object>> mine(@RequestHeader("Authorization") String auth) { return store.mine(store.user(auth)); }
+  List<ApplicationSummary> mine(@RequestHeader("Authorization") String auth) { return store.mine(store.user(auth)); }
   @GetMapping("/applications/{id}")
-  Map<String,Object> get(@RequestHeader("Authorization") String auth,@PathVariable String id) { return store.get(store.user(auth),id); }
+  ApplicationResponse get(@RequestHeader("Authorization") String auth,@PathVariable String id) { return store.get(store.user(auth),id); }
   @PutMapping("/applications/{id}")
-  Map<String,Object> update(
+  ApplicationResponse update(
       @RequestHeader("Authorization") String auth,
       @RequestHeader(value=HttpHeaders.IF_MATCH,required=false) String ifMatch,
       @PathVariable String id,
-      @RequestBody Map<String,Object> body) {
+      @RequestBody ApplicationDraft body) {
     return store.update(store.user(auth),id,expectedVersion(ifMatch),body);
   }
   @PostMapping("/applications/{id}/submit")
-  Map<String,Object> submit(@RequestHeader("Authorization") String auth,@PathVariable String id) { return store.submit(store.user(auth),id); }
+  ApplicationResponse submit(@RequestHeader("Authorization") String auth,@PathVariable String id) { return store.submit(store.user(auth),id); }
 
   @GetMapping("/registrar/applications")
-  List<Map<String,Object>> queue(@RequestHeader("Authorization") String auth) { return store.queue(store.user(auth)); }
+  List<ApplicationResponse> queue(@RequestHeader("Authorization") String auth) { return store.queue(store.user(auth)); }
   @PostMapping("/registrar/applications/{id}/{action}")
-  Map<String,Object> decide(@RequestHeader("Authorization") String auth,@PathVariable String id,@PathVariable String action,
+  ApplicationResponse decide(@RequestHeader("Authorization") String auth,@PathVariable String id,@PathVariable String action,
       @RequestBody(required=false) Map<String,String> body) {
     return store.decide(store.user(auth),id,action,body==null?null:body.get("reason"));
   }
