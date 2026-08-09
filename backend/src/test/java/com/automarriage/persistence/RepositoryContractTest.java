@@ -1,0 +1,118 @@
+package com.automarriage.persistence;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+
+class RepositoryContractTest {
+
+  @Test
+  void repositoryPortsSupportTypedPersistenceRecords() {
+    var owner = new UserRecord(UUID.randomUUID(), "9876543210", "CITIZEN");
+    var registrar = new UserRecord(UUID.randomUUID(), "9000000000", "REGISTRAR");
+    var now = Instant.parse("2026-08-09T10:15:30Z");
+    var payload = Map.<String, Object>of("brideName", "Anita");
+    var history = List.<Map<String, Object>>of(Map.of("to", "DRAFT"));
+    var application = new ApplicationRecord(
+        UUID.randomUUID(), "MAR-1001", owner.id(), "DRAFT", payload, 0L, now, now, history);
+    var certificate = new CertificateRecord(
+        UUID.randomUUID(), application.id(), "DRAFT-CERT-1002", "VERIFY123456", now, true);
+
+    UserRepository users = new InMemoryUsers(owner, registrar);
+    ApplicationRepository applications = new InMemoryApplications(application);
+    CertificateRepository certificates = new InMemoryCertificates(certificate);
+
+    assertThat(users.findOrCreateCitizen(owner.mobileNumber())).isEqualTo(owner);
+    assertThat(users.findByMobileNumber(registrar.mobileNumber())).contains(registrar);
+    assertThat(users.seedRegistrar(registrar.mobileNumber())).isEqualTo(registrar);
+    assertThat(applications.create(owner, payload, now)).isEqualTo(application);
+    assertThat(applications.findById(application.id())).contains(application);
+    assertThat(applications.findByOwner(owner.id())).containsExactly(application);
+    assertThat(applications.findRegistrarQueue()).isEmpty();
+    assertThat(applications.updatePayload(application.id(), 0L, payload, now)).isEqualTo(application);
+    assertThat(applications.transition(application.id(), 0L, "DRAFT", "SUBMITTED", "Submitted", owner, now))
+        .isEqualTo(application);
+    assertThat(certificates.createDraft(application.id())).isEqualTo(certificate);
+    assertThat(certificates.findByApplicationId(application.id())).contains(certificate);
+    assertThat(certificates.findByVerificationCode(certificate.verificationCode())).contains(certificate);
+  }
+
+  private record InMemoryUsers(UserRecord citizen, UserRecord registrar) implements UserRepository {
+    @Override
+    public UserRecord findOrCreateCitizen(String mobileNumber) {
+      return citizen;
+    }
+
+    @Override
+    public Optional<UserRecord> findByMobileNumber(String mobileNumber) {
+      return mobileNumber.equals(registrar.mobileNumber()) ? Optional.of(registrar) : Optional.of(citizen);
+    }
+
+    @Override
+    public UserRecord seedRegistrar(String mobileNumber) {
+      return registrar;
+    }
+  }
+
+  private record InMemoryApplications(ApplicationRecord application) implements ApplicationRepository {
+    @Override
+    public ApplicationRecord create(UserRecord owner, Map<String, Object> payload, Instant createdAt) {
+      return application;
+    }
+
+    @Override
+    public Optional<ApplicationRecord> findById(UUID id) {
+      return Optional.of(application);
+    }
+
+    @Override
+    public List<ApplicationRecord> findByOwner(UUID ownerId) {
+      return List.of(application);
+    }
+
+    @Override
+    public List<ApplicationRecord> findRegistrarQueue() {
+      return List.of();
+    }
+
+    @Override
+    public ApplicationRecord updatePayload(
+        UUID id, long expectedVersion, Map<String, Object> payload, Instant updatedAt) {
+      return application;
+    }
+
+    @Override
+    public ApplicationRecord transition(
+        UUID id,
+        long expectedVersion,
+        String from,
+        String to,
+        String comment,
+        UserRecord actor,
+        Instant occurredAt) {
+      return application;
+    }
+  }
+
+  private record InMemoryCertificates(CertificateRecord certificate) implements CertificateRepository {
+    @Override
+    public CertificateRecord createDraft(UUID applicationId) {
+      return certificate;
+    }
+
+    @Override
+    public Optional<CertificateRecord> findByApplicationId(UUID applicationId) {
+      return Optional.of(certificate);
+    }
+
+    @Override
+    public Optional<CertificateRecord> findByVerificationCode(String verificationCode) {
+      return Optional.of(certificate);
+    }
+  }
+}
