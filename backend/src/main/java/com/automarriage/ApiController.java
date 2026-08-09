@@ -32,11 +32,7 @@ class ApiController {
   Map<String,Object> get(@RequestHeader("Authorization") String auth,@PathVariable String id) { return store.get(store.user(auth),id); }
   @PutMapping("/applications/{id}")
   Map<String,Object> update(@RequestHeader("Authorization") String auth,@PathVariable String id,@RequestBody Map<String,Object> body) {
-    var app=store.get(store.user(auth),id);
-    if (!Set.of("DRAFT","CORRECTION_REQUESTED").contains(app.get("status")))
-      throw new org.springframework.web.server.ResponseStatusException(HttpStatus.CONFLICT,"Application cannot be edited");
-    body.forEach((k,v)->{ if (!Set.of("id","ownerId","status","history","applicationNumber").contains(k)) app.put(k,v); });
-    return app;
+    return store.update(store.user(auth),id,body);
   }
   @PostMapping("/applications/{id}/submit")
   Map<String,Object> submit(@RequestHeader("Authorization") String auth,@PathVariable String id) { return store.submit(store.user(auth),id); }

@@ -1,5 +1,8 @@
 package com.automarriage;
 
+import com.automarriage.persistence.ApplicationRecord;
+import com.automarriage.persistence.ApplicationRepository;
+import com.automarriage.persistence.StaleApplicationVersionException;
 import com.automarriage.persistence.UserRecord;
 import com.automarriage.persistence.UserRepository;
 import java.time.*;
@@ -14,13 +17,14 @@ import org.springframework.web.server.ResponseStatusException;
 class Store {
   record User(String id, String mobileNumber, String role) {}
   final UserRepository users;
+  final ApplicationRepository applicationRepository;
   final ConcurrentHashMap<String,UUID> tokens = new ConcurrentHashMap<>();
-  final Map<String,Map<String,Object>> applications = new ConcurrentHashMap<>();
   final Map<String,Map<String,Object>> certificates = new ConcurrentHashMap<>();
   final AtomicLong sequence = new AtomicLong(1000);
 
-  Store(UserRepository users) {
+  Store(UserRepository users, ApplicationRepository applicationRepository) {
     this.users = users;
+    this.applicationRepository = applicationRepository;
     users.seedRegistrar("9000000000");
   }
 
@@ -48,60 +52,67 @@ class Store {
 
   Map<String,Object> create(User owner, Map<String,Object> request) {
     requireRole(owner,"CITIZEN");
-    var id = UUID.randomUUID().toString();
-    var app = new LinkedHashMap<String,Object>();
-    app.putAll(request);
-    app.put("id",id);
-    app.put("applicationNumber","MAR-"+sequence.incrementAndGet());
-    app.put("ownerId",owner.id());
-    app.put("status","DRAFT");
-    app.put("history",new ArrayList<>(List.of(history(null,"DRAFT","Draft created",owner))));
-    app.put("createdAt",Instant.now().toString());
-    applications.put(id,app);
-    return app;
+    return application(applicationRepository.create(user(owner), request, Instant.now()));
   }
 
   Map<String,Object> get(User user, String id) {
     var app = find(id);
-    if ("CITIZEN".equals(user.role()) && !user.id().equals(app.get("ownerId")))
+    if ("CITIZEN".equals(user.role()) && !user.id().equals(app.ownerId().toString()))
       throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Not your application");
-    return app;
+    return application(app);
   }
 
   List<Map<String,Object>> mine(User user) {
     requireRole(user,"CITIZEN");
-    return applications.values().stream().filter(a -> user.id().equals(a.get("ownerId"))).toList();
+    return applicationRepository.findByOwner(UUID.fromString(user.id())).stream()
+        .map(Store::application).toList();
   }
 
   List<Map<String,Object>> queue(User user) {
     requireRole(user,"REGISTRAR");
-    return applications.values().stream().filter(a -> !"DRAFT".equals(a.get("status"))).toList();
+    return applicationRepository.findRegistrarQueue().stream().map(Store::application).toList();
+  }
+
+  Map<String,Object> update(User user, String id, Map<String,Object> body) {
+    var current = owned(user, id);
+    if (!Set.of("DRAFT","CORRECTION_REQUESTED").contains(current.status()))
+      conflict("Application cannot be edited");
+    var payload = new LinkedHashMap<>(current.payload());
+    body.forEach((key, value) -> {
+      if (!serverField(key)) payload.put(key, value);
+    });
+    try {
+      return application(applicationRepository.updatePayload(
+          current.id(), current.version(), payload, Instant.now()));
+    } catch (StaleApplicationVersionException e) {
+      throw stale(e);
+    }
   }
 
   Map<String,Object> submit(User user, String id) {
-    var app = get(user,id);
-    var status = String.valueOf(app.get("status"));
+    var current = owned(user,id);
+    var status = current.status();
     if (!Set.of("DRAFT","CORRECTION_REQUESTED").contains(status)) conflict("Application cannot be submitted");
-    validateComplete(app);
-    transition(app,status,"SUBMITTED","Submitted by citizen",user);
-    return app;
+    validateComplete(application(current));
+    return transition(current,status,"SUBMITTED","Submitted by citizen",user);
   }
 
   Map<String,Object> decide(User registrar, String id, String action, String reason) {
     requireRole(registrar,"REGISTRAR");
     var app = find(id);
-    if (!"SUBMITTED".equals(app.get("status"))) conflict("Only submitted applications can be reviewed");
+    if (!"SUBMITTED".equals(app.status())) conflict("Only submitted applications can be reviewed");
     switch (action) {
       case "request-correction" -> {
         if (reason == null || reason.isBlank()) bad("Correction reason is required");
-        transition(app,"SUBMITTED","CORRECTION_REQUESTED",reason,registrar);
+        app = transitionRecord(app,"SUBMITTED","CORRECTION_REQUESTED",reason,registrar);
       }
       case "reject" -> {
         if (reason == null || reason.isBlank()) bad("Rejection reason is required");
-        transition(app,"SUBMITTED","REJECTED",reason,registrar);
+        app = transitionRecord(app,"SUBMITTED","REJECTED",reason,registrar);
       }
       case "approve" -> {
-        transition(app,"SUBMITTED","APPROVED","Approved for draft certificate",registrar);
+        app = transitionRecord(
+            app,"SUBMITTED","APPROVED","Approved for draft certificate",registrar);
         var certificate = new LinkedHashMap<String,Object>();
         certificate.put("applicationId",id);
         certificate.put("certificateNumber","DRAFT-CERT-"+sequence.incrementAndGet());
@@ -112,7 +123,7 @@ class Store {
       }
       default -> bad("Unknown decision");
     }
-    return app;
+    return application(app);
   }
 
   Map<String,Object> certificate(User user, String id) {
@@ -127,13 +138,41 @@ class Store {
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,"Certificate not found"));
   }
 
-  private Map<String,Object> find(String id) {
-    var app=applications.get(id);
-    if (app==null) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Application not found");
+  private ApplicationRecord owned(User user, String id) {
+    var app = find(id);
+    if ("CITIZEN".equals(user.role()) && !user.id().equals(app.ownerId().toString()))
+      throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Not your application");
     return app;
+  }
+  private ApplicationRecord find(String id) {
+    try {
+      return applicationRepository.findById(UUID.fromString(id))
+          .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,"Application not found"));
+    } catch (IllegalArgumentException e) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Application not found");
+    }
   }
   private static User user(UserRecord user) {
     return new User(user.id().toString(), user.mobileNumber(), user.role());
+  }
+  private static UserRecord user(User user) {
+    return new UserRecord(UUID.fromString(user.id()), user.mobileNumber(), user.role());
+  }
+  private static Map<String,Object> application(ApplicationRecord record) {
+    var application = new LinkedHashMap<String,Object>(record.payload());
+    application.put("id",record.id().toString());
+    application.put("applicationNumber",record.applicationNumber());
+    application.put("ownerId",record.ownerId().toString());
+    application.put("status",record.status());
+    application.put("history",record.history());
+    application.put("createdAt",record.createdAt().toString());
+    application.put("updatedAt",record.updatedAt().toString());
+    application.put("version",record.version());
+    return application;
+  }
+  private static boolean serverField(String field) {
+    return Set.of("id","applicationNumber","ownerId","status","history","createdAt","updatedAt","version")
+        .contains(field);
   }
   private void validateComplete(Map<String,Object> a) {
     for (var field: List.of("brideName","groomName","brideDateOfBirth","groomDateOfBirth","marriageDate","venue","address"))
@@ -145,17 +184,23 @@ class Store {
     if (!(a.get("documentTypes") instanceof List<?> d) || !d.containsAll(List.of("BRIDE_ID","GROOM_ID","WITNESS_ID","MARRIAGE_PHOTO")))
       bad("Required documents are missing");
   }
-  @SuppressWarnings("unchecked")
-  private void transition(Map<String,Object> app,String from,String to,String comment,User actor) {
-    app.put("status",to);
-    app.put("updatedAt",Instant.now().toString());
-    ((List<Map<String,Object>>)app.get("history")).add(history(from,to,comment,actor));
+  private Map<String,Object> transition(
+      ApplicationRecord app,String from,String to,String comment,User actor) {
+    return application(transitionRecord(app,from,to,comment,actor));
   }
-  private Map<String,Object> history(String from,String to,String comment,User actor) {
-    var h=new LinkedHashMap<String,Object>();
-    h.put("from",from); h.put("to",to); h.put("comment",comment); h.put("actorRole",actor.role()); h.put("at",Instant.now().toString());
-    return h;
+  private ApplicationRecord transitionRecord(
+      ApplicationRecord app,String from,String to,String comment,User actor) {
+    try {
+      return applicationRepository.transition(
+          app.id(),app.version(),from,to,comment,user(actor),Instant.now());
+    } catch (StaleApplicationVersionException e) {
+      throw stale(e);
+    }
   }
   private static void bad(String message) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST,message); }
   private static void conflict(String message) { throw new ResponseStatusException(HttpStatus.CONFLICT,message); }
+  private static ResponseStatusException stale(StaleApplicationVersionException cause) {
+    return new ResponseStatusException(
+        HttpStatus.CONFLICT,"Application was modified by another request",cause);
+  }
 }
