@@ -20,6 +20,7 @@ work for the Auto Marriage Registration System. It is synchronized for
 | GAP-012 | Low | Repository test doubles | AC-18.4 | **OPEN** | Older repository contract fakes accept some inputs too broadly. The concurrency regression fake validates IDs, owners, versions, and state changes; broader fake hardening remains test-support debt. |
 | GAP-013 | Low | Transition defense in depth | AC-2.3 | **OPEN** | Transition SQL compares ID/version but does not also predicate on caller-supplied `from` status. Service status validation plus version CAS remains the active guard; a database status predicate and dedicated lifecycle tests are deferred. |
 | GAP-014 | Low | Certificate concurrency coverage | PIN-2 | **OPEN** | The database unique constraint prevents multiple draft certificates for one application, but no simultaneous `createDraft` integration test currently exercises the collision path. |
+| GAP-015 | Integration / security | Frontend-backend convergence | FE-FND-12, FE-FND-13 | **OPEN** | `frontend-01` uses typed deterministic frontend mocks only. A later convergence ticket must adopt the authoritative generated OpenAPI client and validate backend paths, schemas, error-code mapping, HttpOnly-cookie attributes, CSRF behavior, session expiry/logout, and integrated browser tests. |
 
 ## Update policy
 

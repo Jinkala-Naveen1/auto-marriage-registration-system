@@ -1,6 +1,6 @@
 # Auto Marriage Registration System
 
-End-to-end prototype for citizen marriage-registration applications and registrar review in one Flutter mobile application.
+End-to-end prototype for citizen marriage-registration applications and registrar review, with Java/Spring backend, Flutter mobile client, and a frontend-only React citizen web foundation.
 
 ## Included
 
@@ -12,6 +12,7 @@ End-to-end prototype for citizen marriage-registration applications and registra
 - Flutter Android-first mobile source
 - PostgreSQL and backend Docker environment
 - Automated backend integration tests and PowerShell smoke test
+- React/TypeScript/Vite citizen web foundation with English/Telugu, mock authentication, protected dashboard, accessibility checks, and Playwright coverage
 
 This prototype does **not** issue a legally valid marriage certificate. Aadhaar eKYC, digital signatures, payments, production SMS, biometrics, AI decisions, and government integrations require separate approvals and implementation.
 
@@ -75,10 +76,24 @@ flutter run --dart-define=API_URL=http://10.0.2.2:8080/api
 
 For a physical device, replace `10.0.2.2` with the development computer's LAN IP.
 
+## Run citizen web frontend
+
+The web slice currently uses deterministic frontend mocks; it does not call the backend yet.
+
+```powershell
+cd frontend
+npm install
+npm run dev
+npm run verify
+```
+
+See `frontend/README.md` for routes, localization, security boundaries, tests, and the deferred integration contract.
+
 ## Repository layout
 
 - `backend/` — Spring Boot API and integration tests
 - `mobile-app/` — Flutter app and widget tests
+- `frontend/` — React citizen web foundation and automated browser tests
 - `scripts/` — end-to-end smoke test
 - `docs/superpowers/` — design and implementation plan
 
