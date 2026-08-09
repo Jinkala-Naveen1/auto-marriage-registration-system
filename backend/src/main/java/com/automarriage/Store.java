@@ -2,15 +2,17 @@ package com.automarriage;
 
 import com.automarriage.persistence.ApplicationRecord;
 import com.automarriage.persistence.ApplicationRepository;
+import com.automarriage.persistence.CertificateRecord;
+import com.automarriage.persistence.CertificateRepository;
 import com.automarriage.persistence.StaleApplicationVersionException;
 import com.automarriage.persistence.UserRecord;
 import com.automarriage.persistence.UserRepository;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicLong;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
@@ -18,13 +20,16 @@ class Store {
   record User(String id, String mobileNumber, String role) {}
   final UserRepository users;
   final ApplicationRepository applicationRepository;
+  final CertificateRepository certificateRepository;
   final ConcurrentHashMap<String,UUID> tokens = new ConcurrentHashMap<>();
-  final Map<String,Map<String,Object>> certificates = new ConcurrentHashMap<>();
-  final AtomicLong sequence = new AtomicLong(1000);
 
-  Store(UserRepository users, ApplicationRepository applicationRepository) {
+  Store(
+      UserRepository users,
+      ApplicationRepository applicationRepository,
+      CertificateRepository certificateRepository) {
     this.users = users;
     this.applicationRepository = applicationRepository;
+    this.certificateRepository = certificateRepository;
     users.seedRegistrar("9000000000");
   }
 
@@ -97,6 +102,7 @@ class Store {
     return transition(current,status,"SUBMITTED","Submitted by citizen",user);
   }
 
+  @Transactional
   Map<String,Object> decide(User registrar, String id, String action, String reason) {
     requireRole(registrar,"REGISTRAR");
     var app = find(id);
@@ -113,13 +119,7 @@ class Store {
       case "approve" -> {
         app = transitionRecord(
             app,"SUBMITTED","APPROVED","Approved for draft certificate",registrar);
-        var certificate = new LinkedHashMap<String,Object>();
-        certificate.put("applicationId",id);
-        certificate.put("certificateNumber","DRAFT-CERT-"+sequence.incrementAndGet());
-        certificate.put("verificationCode",UUID.randomUUID().toString().replace("-","").substring(0,12).toUpperCase());
-        certificate.put("generatedAt",Instant.now().toString());
-        certificate.put("draft",true);
-        certificates.put(id,certificate);
+        certificateRepository.createDraft(app.id());
       }
       default -> bad("Unknown decision");
     }
@@ -128,14 +128,18 @@ class Store {
 
   Map<String,Object> certificate(User user, String id) {
     get(user,id);
-    var certificate = certificates.get(id);
-    if (certificate == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Certificate not found");
-    return certificate;
+    try {
+      return certificate(certificateRepository.findByApplicationId(UUID.fromString(id))
+          .orElseThrow(() -> new ResponseStatusException(
+              HttpStatus.NOT_FOUND,"Certificate not found")));
+    } catch (IllegalArgumentException e) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Certificate not found");
+    }
   }
 
   Map<String,Object> verify(String code) {
-    return certificates.values().stream().filter(c -> code.equals(c.get("verificationCode"))).findFirst()
-        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,"Certificate not found"));
+    return certificate(certificateRepository.findByVerificationCode(code)
+        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,"Certificate not found")));
   }
 
   private ApplicationRecord owned(User user, String id) {
@@ -169,6 +173,15 @@ class Store {
     application.put("updatedAt",record.updatedAt().toString());
     application.put("version",record.version());
     return application;
+  }
+  private static Map<String,Object> certificate(CertificateRecord record) {
+    var certificate = new LinkedHashMap<String,Object>();
+    certificate.put("applicationId",record.applicationId().toString());
+    certificate.put("certificateNumber",record.certificateNumber());
+    certificate.put("verificationCode",record.verificationCode());
+    certificate.put("generatedAt",record.generatedAt().toString());
+    certificate.put("draft",record.draft());
+    return certificate;
   }
   private static boolean serverField(String field) {
     return Set.of("id","applicationNumber","ownerId","status","history","createdAt","updatedAt","version")
