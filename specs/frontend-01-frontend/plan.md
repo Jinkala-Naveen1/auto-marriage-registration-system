@@ -9,11 +9,11 @@ Deliver a frontend-only React/TypeScript/Vite citizen vertical slice from landin
 
 ## Architecture
 
-The application uses feature-owned pages and query/form logic behind an application provider/router shell. Typed frontend service ports isolate TanStack Query consumers from deterministic mock adapters now and a generated OpenAPI adapter later. Material UI, English/Telugu resources, safe HttpOnly-cookie semantics, and layered automated tests are established as cross-cutting foundations.
+The application uses feature-owned pages and query/form logic behind an application provider/router shell. Typed frontend service ports isolate TanStack Query consumers from deterministic MSW adapters now and a generated OpenAPI adapter later. Material UI, English/Telugu resources, safe HttpOnly-cookie semantics, and layered automated tests are established as cross-cutting foundations.
 
 ## Tech stack
 
-React, TypeScript, Vite, React Router, TanStack Query, React Hook Form, Zod, Material UI, i18next/react-i18next, Vitest, React Testing Library, axe integration, and Playwright journey/visual coverage.
+React, TypeScript, Vite, React Router, TanStack Query, React Hook Form, Zod, Material UI, i18next/react-i18next, Mock Service Worker, Vitest, React Testing Library, axe integration, Playwright, and Storybook/Playwright visual coverage.
 
 ## Global constraints
 
@@ -45,7 +45,7 @@ frontend/
     features/authentication/          login, OTP, session and protected route
     features/dashboard/               display mapping, cards/lists and page states
     i18n/                             initialization plus English/Telugu resources
-    api/mockServices.ts               deterministic mock adapter/scenarios
+    mocks/                            deterministic MSW handlers/scenarios
     test/                             render, query, axe and fixture helpers
   e2e/                                journey, security and visual browser tests
 ```

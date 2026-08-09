@@ -139,3 +139,4 @@ The convergence ticket must validate these expectations against backend OpenAPI 
 ## Open questions
 
 None for frontend implementation. Backend code strings, paths, schemas, CSRF mechanics, and cookie attributes are intentionally deferred to convergence.
+

@@ -1,0 +1,12 @@
+replicaCount: 1
+
+image:
+  repository: {{SERVICE}}
+  tag: latest
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: {{PORT}}
+
+resources: {}

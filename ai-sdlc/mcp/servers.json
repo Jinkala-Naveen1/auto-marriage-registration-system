@@ -1,0 +1,5 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Tool-neutral MCP server catalog. Adapters (.cursor/mcp.json, etc.) mirror entries from here. Add servers as needed; keep empty stubs intentional for skeleton.",
+  "mcpServers": {}
+}
