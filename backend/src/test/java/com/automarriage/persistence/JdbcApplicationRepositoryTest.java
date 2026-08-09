@@ -118,6 +118,23 @@ class JdbcApplicationRepositoryTest extends PostgresIntegrationTest {
   }
 
   @Test
+  void transitionRequiresTheExpectedSourceStateInSql() {
+    var owner = users.findOrCreateCitizen("9876543291");
+    var now = Instant.parse("2026-08-09T10:15:30Z");
+    var created = repository.create(owner, payload("Anita"), now);
+
+    assertThatThrownBy(() -> repository.transition(
+        created.id(), created.version(), "CORRECTION_REQUESTED", "SUBMITTED",
+        "Incorrect expected state", owner, now.plusSeconds(1)))
+        .isInstanceOf(StaleApplicationVersionException.class);
+
+    var unchanged = repository.findById(created.id()).orElseThrow();
+    assertThat(unchanged.status()).isEqualTo("DRAFT");
+    assertThat(unchanged.version()).isZero();
+    assertThat(unchanged.history()).hasSize(1);
+  }
+
+  @Test
   void updatePayloadRejectsAStaleVersion() {
     var owner = users.findOrCreateCitizen("9876543205");
     var now = Instant.parse("2026-08-09T10:15:30Z");
