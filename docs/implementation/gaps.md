@@ -2,7 +2,7 @@
 
 This register records intentional omissions and unresolved production-readiness
 work for the Auto Marriage Registration System. It is synchronized for
-`dev-002-platform-foundation-persistence` on 2026-08-09.
+`dev-003-citizen-application-drafts` on 2026-08-09.
 
 | ID | Severity | Area | Related | Status | Notes |
 |----|----------|------|---------|--------|-------|
@@ -17,9 +17,12 @@ work for the Auto Marriage Registration System. It is synchronized for
 | GAP-009 | Low | Application read consistency | dev-002 final review | **OPEN** | An application row and its history are loaded by separate statements under PostgreSQL READ COMMITTED. A single-query or explicit-isolation design is deferred; the prototype risk is limited to a mixed read during a concurrent transition. |
 | GAP-010 | Low | Test configuration | dev-002 final review | **OPEN** | `PostgresIntegrationTest` sets the JVM-global `api.version` test default without preserving an externally supplied value. This affects harness configurability, not production API versioning. |
 | GAP-011 | Low | Testcontainer lifecycle | AC-18.2 | **OPEN** | The shared manually started PostgreSQL test container relies on Ryuk for cleanup. Explicit suite-owned cleanup is deferred to avoid one test context stopping a container still used by another. |
-| GAP-012 | Low | Repository test doubles | AC-18.4 | **OPEN** | Older repository contract fakes accept some inputs too broadly. The concurrency regression fake validates IDs, owners, versions, and state changes; broader fake hardening remains test-support debt. |
+| GAP-012 | Resolved | Repository test doubles | AC-18.4 | **RESOLVED** | DEV-003 repository fakes enforce application IDs, owners, expected versions, and lifecycle states; `RepositoryContractTest` and `StoreOptimisticUpdateTest` provide executable evidence. |
 | GAP-013 | Low | Transition defense in depth | AC-2.3 | **OPEN** | Transition SQL compares ID/version but does not also predicate on caller-supplied `from` status. Service status validation plus version CAS remains the active guard; a database status predicate and dedicated lifecycle tests are deferred. |
 | GAP-014 | Low | Certificate concurrency coverage | PIN-2 | **OPEN** | The database unique constraint prevents multiple draft certificates for one application, but no simultaneous `createDraft` integration test currently exercises the collision path. |
+| GAP-015 | Product | Citizen draft wizard | dev-003 out of scope | **OPEN** | The backend exposes the typed resumable draft contract, but the Flutter multi-step wizard is deferred to a frontend delivery slice. |
+| GAP-016 | Product | Submission readiness | dev-003 out of scope | **OPEN** | Typed draft save validation is implemented; redesigning submission readiness and document requirements is deferred. A temporary compatibility adapter preserves the prototype submission path. |
+| GAP-017 | Data | Future draft schema migration | dev-003 compatibility boundary | **OPEN** | The codec supports current version 1 plus the unversioned prototype shape. Migration from future versioned schemas requires an explicit new codec path before those schemas are accepted. |
 
 ## Update policy
 

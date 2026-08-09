@@ -2,7 +2,12 @@ package com.automarriage;
 
 import com.automarriage.api.ApplicationResponse;
 import com.automarriage.api.ApplicationSummary;
+import com.automarriage.api.ApiError;
 import com.automarriage.draft.ApplicationDraft;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import java.util.*;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
@@ -27,6 +32,13 @@ class ApiController {
   Store.User me(@RequestHeader(value="Authorization",required=false) String auth) { return store.user(auth); }
 
   @PostMapping("/applications")
+  @ApiResponses({
+      @ApiResponse(responseCode = "200", description = "Draft created"),
+      @ApiResponse(responseCode = "400", description = "Invalid draft",
+          content = @Content(schema = @Schema(implementation = ApiError.class))),
+      @ApiResponse(responseCode = "409", description = "Unsupported draft schema",
+          content = @Content(schema = @Schema(implementation = ApiError.class)))
+  })
   ApplicationResponse create(@RequestHeader("Authorization") String auth,@RequestBody ApplicationDraft body) {
     return store.create(store.user(auth),body);
   }

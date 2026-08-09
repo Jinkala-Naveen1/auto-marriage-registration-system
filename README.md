@@ -5,7 +5,7 @@ End-to-end prototype for citizen marriage-registration applications and registra
 ## Included
 
 - Development OTP login with OTP `123456`
-- Citizen draft creation, submission, corrections, and status tracking
+- Typed, versioned citizen draft creation, incremental save/resume, submission, corrections, and status tracking
 - Registrar queue, correction requests, rejection, and approval
 - Draft certificate number and public verification code
 - Java 21 Spring Boot API
@@ -60,6 +60,16 @@ The project can use the Maven installation bundled with IntelliJ, or a normal Ma
 ```powershell
 mvn -f backend/pom.xml test
 ```
+
+## Citizen draft API
+
+- `POST /api/applications` creates a typed version-1 draft.
+- `GET /api/applications/{id}` resumes the complete owned draft.
+- `PUT /api/applications/{id}` replaces the editable draft and requires a quoted `If-Match` version.
+- `GET /api/applications/mine` returns privacy-safe summaries rather than identity or full address data.
+- `GET /v3/api-docs` publishes the executable OpenAPI contract.
+
+Drafts may be incomplete, but every supplied value is validated. Unknown JSON fields and server-owned fields are rejected. PostgreSQL JSONB remains authoritative, and recognized prototype payload values are mapped without silently discarding unmapped legacy data.
 
 ## Run mobile app
 

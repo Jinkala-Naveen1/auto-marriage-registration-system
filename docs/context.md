@@ -19,8 +19,10 @@
 - Development OTP authentication and citizen/registrar roles.
 - PostgreSQL-backed prototype users, marriage applications, lifecycle history, and draft certificates; Flyway manages the local schema.
 - Citizen draft, submission, correction, and status tracking, plus registrar correction, rejection, and explicit approval paths.
+- Typed version-1 citizen drafts with partial save/resume, deterministic validation errors, privacy-safe summaries, and lossless prototype JSON compatibility.
 - Optimistic application updates: `PUT /api/applications/{id}` requires a quoted numeric `If-Match`; stale versions are rejected with HTTP 409.
 - Draft certificate number and public verification code.
+- OpenAPI JSON at `/v3/api-docs`, verified against the typed draft and error schemas.
 - PostgreSQL-backed integration tests and a PowerShell smoke test.
 
 ## Functional areas — status
@@ -29,11 +31,12 @@
 |---|---|---|
 | Prototype registration flow | Citizen application and registrar review demonstration | Prototype implemented with durable PostgreSQL domain state |
 | Backend platform foundation | Flyway-managed persistence and optimistic application updates | Implemented (`dev-002`); verified against the reviewed requirements baseline |
+| Citizen application drafts | Typed, durable, resumable application drafts | Implemented (`dev-003`); 41 backend tests pass against PostgreSQL 17 |
 | Backend requirements baseline | Production-oriented requirements documentation | In Review (`dev-001`); pending Product / Government programme owner approval |
 
 ## Active specs
 
-None. `dev-002-platform-foundation-persistence` completed on 2026-08-09.
+None. `dev-003-citizen-application-drafts` completed on 2026-08-09.
 
 ## Package map
 
@@ -41,9 +44,11 @@ None. `dev-002-platform-foundation-persistence` completed on 2026-08-09.
 |---|---|
 | `backend/src/main/java/com/automarriage/ApiController.java` | Prototype HTTP API, including optimistic application PUT handling |
 | `backend/src/main/java/com/automarriage/Store.java` | Application service and process-local bearer-token handling |
+| `backend/src/main/java/com/automarriage/draft/` | Typed draft contract, validation, versioned JSONB codec, and compatibility failures |
+| `backend/src/main/java/com/automarriage/api/` | Typed application responses, summaries, history, and stable API errors |
 | `backend/src/main/java/com/automarriage/persistence/` | Persistence ports, typed records, and Spring JDBC PostgreSQL adapters |
 | `backend/src/main/resources/db/migration/` | Flyway-managed PostgreSQL schema migrations |
-| `backend/src/main/java/com/automarriage/ApiErrors.java` | Prototype API error handling |
+| `backend/src/main/java/com/automarriage/api/ApiExceptionHandler.java` | Stable draft and request error handling |
 | `backend/src/main/java/com/automarriage/Application.java` | Spring Boot entry point |
 
 ## Behavior pins
@@ -65,6 +70,7 @@ None. `dev-002-platform-foundation-persistence` completed on 2026-08-09.
 | Track | State |
 |---|---|
 | Dev | Completed for `dev-002`; `specs/dev-002-platform-foundation-persistence/test-plan-dev.md` maps implemented production types to PostgreSQL-backed tests. Supplied verification evidence reports 27 tests with zero failures and zero errors. |
+| Dev (`dev-003`) | Completed; `specs/dev-003-citizen-application-drafts/test-plan-dev.md` maps typed drafts, codec, persistence, API, concurrency, restart, and OpenAPI evidence. Central verification reports 41 tests with zero failures and zero errors. |
 | QA | Not selected for `dev-002`. |
 
 ## SDLC entry points
