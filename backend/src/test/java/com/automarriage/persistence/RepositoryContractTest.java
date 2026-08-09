@@ -29,9 +29,11 @@ class RepositoryContractTest {
 
     assertThat(users.findOrCreateCitizen(owner.mobileNumber())).isEqualTo(owner);
     assertThat(users.findByMobileNumber(registrar.mobileNumber())).contains(registrar);
+    assertThat(users.findByMobileNumber("9999999999")).isEmpty();
     assertThat(users.seedRegistrar(registrar.mobileNumber())).isEqualTo(registrar);
     assertThat(applications.create(owner, payload, now)).isEqualTo(application);
     assertThat(applications.findById(application.id())).contains(application);
+    assertThat(applications.findById(UUID.randomUUID())).isEmpty();
     assertThat(applications.findByOwner(owner.id())).containsExactly(application);
     assertThat(applications.findRegistrarQueue()).isEmpty();
     assertThat(applications.updatePayload(application.id(), 0L, payload, now)).isEqualTo(application);
@@ -39,7 +41,9 @@ class RepositoryContractTest {
         .isEqualTo(application);
     assertThat(certificates.createDraft(application.id())).isEqualTo(certificate);
     assertThat(certificates.findByApplicationId(application.id())).contains(certificate);
+    assertThat(certificates.findByApplicationId(UUID.randomUUID())).isEmpty();
     assertThat(certificates.findByVerificationCode(certificate.verificationCode())).contains(certificate);
+    assertThat(certificates.findByVerificationCode("UNKNOWN-CODE")).isEmpty();
   }
 
   private record InMemoryUsers(UserRecord citizen, UserRecord registrar) implements UserRepository {
@@ -50,7 +54,9 @@ class RepositoryContractTest {
 
     @Override
     public Optional<UserRecord> findByMobileNumber(String mobileNumber) {
-      return mobileNumber.equals(registrar.mobileNumber()) ? Optional.of(registrar) : Optional.of(citizen);
+      if (mobileNumber.equals(citizen.mobileNumber())) return Optional.of(citizen);
+      if (mobileNumber.equals(registrar.mobileNumber())) return Optional.of(registrar);
+      return Optional.empty();
     }
 
     @Override
@@ -67,7 +73,7 @@ class RepositoryContractTest {
 
     @Override
     public Optional<ApplicationRecord> findById(UUID id) {
-      return Optional.of(application);
+      return application.id().equals(id) ? Optional.of(application) : Optional.empty();
     }
 
     @Override
@@ -107,12 +113,14 @@ class RepositoryContractTest {
 
     @Override
     public Optional<CertificateRecord> findByApplicationId(UUID applicationId) {
-      return Optional.of(certificate);
+      return certificate.applicationId().equals(applicationId) ? Optional.of(certificate) : Optional.empty();
     }
 
     @Override
     public Optional<CertificateRecord> findByVerificationCode(String verificationCode) {
-      return Optional.of(certificate);
+      return certificate.verificationCode().equals(verificationCode)
+          ? Optional.of(certificate)
+          : Optional.empty();
     }
   }
 }
