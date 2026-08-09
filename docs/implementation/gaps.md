@@ -23,6 +23,7 @@ work for the Auto Marriage Registration System. It is synchronized for
 | GAP-015 | Product | Citizen draft wizard | dev-003 out of scope | **OPEN** | The backend exposes the typed resumable draft contract, but the Flutter multi-step wizard is deferred to a frontend delivery slice. |
 | GAP-016 | Product | Submission readiness | dev-003 out of scope | **OPEN** | Typed draft save validation is implemented; redesigning submission readiness and document requirements is deferred. A temporary compatibility adapter preserves the prototype submission path. |
 | GAP-017 | Data | Future draft schema migration | dev-003 compatibility boundary | **OPEN** | The codec supports current version 1 plus the unversioned prototype shape. Migration from future versioned schemas requires an explicit new codec path before those schemas are accepted. |
+| GAP-018 | Integration / security | Frontend-backend convergence | FE-FND-12, FE-FND-13 | **OPEN** | `frontend-01` uses typed deterministic frontend mocks only. A later convergence ticket must adopt the authoritative generated OpenAPI client and validate backend paths, schemas, error-code mapping, HttpOnly-cookie attributes, CSRF behavior, session expiry/logout, and integrated browser tests. |
 
 ## Update policy
 
