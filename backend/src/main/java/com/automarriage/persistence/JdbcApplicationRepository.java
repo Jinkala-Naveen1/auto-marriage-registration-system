@@ -90,8 +90,8 @@ public class JdbcApplicationRepository implements ApplicationRepository {
       Instant occurredAt) {
     var updated = jdbc.update(
         "update marriage_applications set status = ?, updated_at = ?, version = version + 1 "
-            + "where id = ? and version = ?",
-        to, timestamp(occurredAt), id, expectedVersion);
+            + "where id = ? and version = ? and status = ?",
+        to, timestamp(occurredAt), id, expectedVersion, from);
     requireUpdated(updated);
     insertHistory(id, from, to, comment, actor, occurredAt);
     return require(id);
