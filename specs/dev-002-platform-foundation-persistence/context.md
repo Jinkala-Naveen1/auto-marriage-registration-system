@@ -17,14 +17,14 @@ implementation-plan: `docs/superpowers/plans/2026-08-09-platform-foundation-post
 
 | Phase | Status | Notes |
 |---|---|---|
-| spec | approved | Approved by the user on 2026-08-09. |
-| design | complete | JDBC persistence, Flyway migration, and transactional boundaries were implemented from the approved plan. |
-| contracts | complete | Application PUT now has the approved version and `If-Match` concurrency behavior. |
+| spec | approved | The user approved the `dev-002` engineering spec on 2026-08-09; the referenced backend PRD remains in Review pending Product / Government programme owner approval. |
+| design | complete | JDBC persistence, Flyway migration, and transactional boundaries were implemented from the engineering plan. |
+| contracts | complete | Application PUT now has the specified version and `If-Match` concurrency behavior. |
 | test-plan | complete | Dev-track type-to-test map is recorded in `test-plan-dev.md`; implemented rows are done. |
-| plan | complete | The approved seven-task implementation plan was executed. |
+| plan | complete | The seven-task engineering implementation plan was executed. |
 | tasks | complete | Seven implementation-plan tasks completed. |
 | implement | complete | Flyway-managed PostgreSQL persistence, restart durability, and optimistic updates were implemented. |
-| verify | complete | Supplied central verification evidence: 24 tests, zero failures, and zero errors. |
+| verify | complete | Implementation was verified against the reviewed requirements baseline; supplied central evidence reports 24 tests, zero failures, and zero errors. |
 | sync | complete | README, gaps register, Dev test map, and live context synchronized. |
 
 ## Decisions made
@@ -34,7 +34,8 @@ implementation-plan: `docs/superpowers/plans/2026-08-09-platform-foundation-post
 - Keep tokens memory-resident and defer identity hardening.
 - Use PostgreSQL as the authoritative store for stable prototype domain records; keep bearer tokens process-local.
 - Use the `If-Match` version precondition for application PUT to prevent stale writes.
-- The user approved `spec.md` on 2026-08-09.
+- The user approved the `dev-002` engineering `spec.md` on 2026-08-09.
+- The backend PRD is a reviewed requirements baseline and remains in Review pending Product / Government programme owner approval.
 
 ## Open questions
 

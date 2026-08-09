@@ -10,7 +10,7 @@
 
 ## Global Constraints
 
-- Execution requires a separate approved capability ticket derived from `dev-001`; this plan does not authorize implementation by itself.
+- Execution requires the separately user-approved `dev-002` engineering capability ticket. The `dev-001` requirements baseline remains in Review pending Product / Government programme owner approval; this plan does not authorize implementation by itself.
 - Preserve all current `/api` request paths and response fields during the persistence migration.
 - PostgreSQL is the authoritative integration-test database; do not use H2 compatibility mode for repository or migration verification.
 - Flyway owns schema changes under `backend/src/main/resources/db/migration/`.

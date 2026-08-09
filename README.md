@@ -80,7 +80,7 @@ For a physical device, replace `10.0.2.2` with the development computer's LAN IP
 - `backend/` — Spring Boot API and integration tests
 - `mobile-app/` — Flutter app and widget tests
 - `scripts/` — end-to-end smoke test
-- `docs/superpowers/` — approved design and implementation plan
+- `docs/superpowers/` — design and implementation plan
 
 ## Prototype storage note
 

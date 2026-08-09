@@ -18,7 +18,7 @@ implementation-plan: `docs/superpowers/plans/2026-08-09-platform-foundation-post
 ### Delivery slice
 
 - **This ticket delivers:** Flyway-managed PostgreSQL persistence for prototype users, marriage applications, lifecycle history, and draft certificates, plus optimistic application updates and PostgreSQL-backed verification tests.
-- **Hard dependencies:** Approved `dev-001` backend requirements baseline and an available PostgreSQL-compatible Docker runtime for integration tests.
+- **Hard dependencies:** Reviewed `dev-001` backend requirements baseline (pending Product / Government programme owner approval) and an available PostgreSQL-compatible Docker runtime for integration tests.
 - **Enables later:** Production identity/access, normalized domain modeling, documents/OCR, registrar workflow expansion, audit hardening, certificate signing, and operational scaling.
 - **Persistence mode:** `flow-forward` — runtime state moves from process memory to durable PostgreSQL storage.
 

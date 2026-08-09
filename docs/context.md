@@ -28,8 +28,8 @@
 | Functional area | Description | Status |
 |---|---|---|
 | Prototype registration flow | Citizen application and registrar review demonstration | Prototype implemented with durable PostgreSQL domain state |
-| Backend platform foundation | Flyway-managed persistence and optimistic application updates | Implemented (`dev-002`) |
-| Backend requirements baseline | Production-oriented requirements documentation | Documented (`dev-001`) |
+| Backend platform foundation | Flyway-managed persistence and optimistic application updates | Implemented (`dev-002`); verified against the reviewed requirements baseline |
+| Backend requirements baseline | Production-oriented requirements documentation | In Review (`dev-001`); pending Product / Government programme owner approval |
 
 ## Active specs
 
