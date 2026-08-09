@@ -1,5 +1,7 @@
 package com.automarriage;
 
+import com.automarriage.persistence.UserRecord;
+import com.automarriage.persistence.UserRepository;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -11,29 +13,33 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 class Store {
   record User(String id, String mobileNumber, String role) {}
-  final Map<String,User> users = new ConcurrentHashMap<>();
-  final Map<String,String> tokens = new ConcurrentHashMap<>();
+  final UserRepository users;
+  final ConcurrentHashMap<String,UUID> tokens = new ConcurrentHashMap<>();
   final Map<String,Map<String,Object>> applications = new ConcurrentHashMap<>();
   final Map<String,Map<String,Object>> certificates = new ConcurrentHashMap<>();
   final AtomicLong sequence = new AtomicLong(1000);
 
-  Store() { users.put("9000000000", new User(UUID.randomUUID().toString(),"9000000000","REGISTRAR")); }
+  Store(UserRepository users) {
+    this.users = users;
+    users.seedRegistrar("9000000000");
+  }
 
   Map<String,Object> login(String mobile, String otp) {
     if (mobile == null || !mobile.matches("\\d{10}")) bad("Mobile number must contain 10 digits");
     if (!"123456".equals(otp)) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Invalid OTP");
-    var user = users.computeIfAbsent(mobile, m -> new User(UUID.randomUUID().toString(),m,"CITIZEN"));
+    var user = users.findOrCreateCitizen(mobile);
     var token = UUID.randomUUID().toString();
-    tokens.put(token, mobile);
-    return new LinkedHashMap<>(Map.of("token",token,"userId",user.id(),"mobileNumber",mobile,"role",user.role()));
+    tokens.put(token, user.id());
+    return new LinkedHashMap<>(Map.of("token",token,"userId",user.id().toString(),"mobileNumber",user.mobileNumber(),"role",user.role()));
   }
 
   User user(String authorization) {
     if (authorization == null || !authorization.startsWith("Bearer "))
       throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Authentication required");
-    var mobile = tokens.get(authorization.substring(7));
-    if (mobile == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Invalid token");
-    return users.get(mobile);
+    var userId = tokens.get(authorization.substring(7));
+    if (userId == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Invalid token");
+    return users.findById(userId).map(Store::user)
+        .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Invalid token"));
   }
 
   void requireRole(User user, String role) {
@@ -125,6 +131,9 @@ class Store {
     var app=applications.get(id);
     if (app==null) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Application not found");
     return app;
+  }
+  private static User user(UserRecord user) {
+    return new User(user.id().toString(), user.mobileNumber(), user.role());
   }
   private void validateComplete(Map<String,Object> a) {
     for (var field: List.of("brideName","groomName","brideDateOfBirth","groomDateOfBirth","marriageDate","venue","address"))

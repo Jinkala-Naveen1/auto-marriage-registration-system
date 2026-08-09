@@ -53,6 +53,13 @@ class RepositoryContractTest {
     }
 
     @Override
+    public Optional<UserRecord> findById(UUID id) {
+      if (id.equals(citizen.id())) return Optional.of(citizen);
+      if (id.equals(registrar.id())) return Optional.of(registrar);
+      return Optional.empty();
+    }
+
+    @Override
     public Optional<UserRecord> findByMobileNumber(String mobileNumber) {
       if (mobileNumber.equals(citizen.mobileNumber())) return Optional.of(citizen);
       if (mobileNumber.equals(registrar.mobileNumber())) return Optional.of(registrar);
