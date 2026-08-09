@@ -14,6 +14,12 @@ work for the Auto Marriage Registration System. It is synchronized for
 | GAP-006 | Product | OCR | dev-002 out of scope | **OPEN** | No OCR or automated document extraction is implemented. |
 | GAP-007 | Legal / security | Signing and legal issuance | PIN-2 | **OPEN** | Draft certificates are not digitally signed and do not establish legal certificate validity. |
 | GAP-008 | Integration | Government integrations | dev-002 out of scope | **OPEN** | Government identity, registration, and other official integrations are not implemented. |
+| GAP-009 | Low | Application read consistency | dev-002 final review | **OPEN** | An application row and its history are loaded by separate statements under PostgreSQL READ COMMITTED. A single-query or explicit-isolation design is deferred; the prototype risk is limited to a mixed read during a concurrent transition. |
+| GAP-010 | Low | Test configuration | dev-002 final review | **OPEN** | `PostgresIntegrationTest` sets the JVM-global `api.version` test default without preserving an externally supplied value. This affects harness configurability, not production API versioning. |
+| GAP-011 | Low | Testcontainer lifecycle | AC-18.2 | **OPEN** | The shared manually started PostgreSQL test container relies on Ryuk for cleanup. Explicit suite-owned cleanup is deferred to avoid one test context stopping a container still used by another. |
+| GAP-012 | Low | Repository test doubles | AC-18.4 | **OPEN** | Older repository contract fakes accept some inputs too broadly. The concurrency regression fake validates IDs, owners, versions, and state changes; broader fake hardening remains test-support debt. |
+| GAP-013 | Low | Transition defense in depth | AC-2.3 | **OPEN** | Transition SQL compares ID/version but does not also predicate on caller-supplied `from` status. Service status validation plus version CAS remains the active guard; a database status predicate and dedicated lifecycle tests are deferred. |
+| GAP-014 | Low | Certificate concurrency coverage | PIN-2 | **OPEN** | The database unique constraint prevents multiple draft certificates for one application, but no simultaneous `createDraft` integration test currently exercises the collision path. |
 
 ## Update policy
 

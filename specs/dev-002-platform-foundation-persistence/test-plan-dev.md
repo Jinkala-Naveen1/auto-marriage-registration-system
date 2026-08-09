@@ -67,6 +67,7 @@ separate persisted PostgreSQL volume for operator runs.
 
 Bearer tokens remain memory-resident. Production OTP and identity/access,
 object storage, OCR, signing/legal issuance, and government integrations remain
-open implementation gaps; see `docs/implementation/gaps.md`. Final-review minor
-technical risks and their fixed/deferred disposition are recorded in
-`.superpowers/sdd/2026-08-09-platform-foundation-postgresql-persistence/final-fix-report.md`.
+open implementation gaps; see `docs/implementation/gaps.md`. That durable register
+also records the low-severity technical debt deferred from final review, including
+read consistency, test-harness lifecycle/configuration, defense-in-depth, and
+concurrency-test gaps.
