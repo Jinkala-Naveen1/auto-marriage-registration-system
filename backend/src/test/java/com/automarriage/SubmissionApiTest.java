@@ -35,6 +35,8 @@ class SubmissionApiTest extends PostgresIntegrationTest {
     jdbc.update("delete from operation_idempotency");
     jdbc.update("delete from application_history");
     jdbc.update("delete from marriage_applications");
+    jdbc.update("delete from auth_sessions");
+    jdbc.update("delete from otp_challenges");
   }
 
   @Test

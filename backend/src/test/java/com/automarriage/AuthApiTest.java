@@ -3,19 +3,28 @@ package com.automarriage;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.*;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class AuthApiTest extends PostgresIntegrationTest {
   @LocalServerPort int port;
   @Autowired TestRestTemplate http;
+  @Autowired JdbcTemplate jdbc;
 
-  @Test void verifiesDevelopmentOtpAndReturnsCitizenSession() {
+  @BeforeEach
+  void clearAuthenticationData() {
+    jdbc.update("delete from auth_sessions");
+    jdbc.update("delete from otp_challenges");
+  }
+
+  @Test void deprecatedMobileVerifyReturnsCitizenSession() {
     var response = http.postForEntity(url("/api/auth/verify-otp"),
         Map.of("mobileNumber", "9876543210", "otp", "123456"), Map.class);
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);

@@ -17,19 +17,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RestController;
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import(CsrfApiTest.TestLogoutController.class)
 class CsrfApiTest extends PostgresIntegrationTest {
   @Autowired MockMvc mockMvc;
   @Autowired AuthenticationService authentication;
@@ -69,8 +62,8 @@ class CsrfApiTest extends PostgresIntegrationTest {
 
   @Test
   void safeMethodsNeedNoCsrfTokenForCookieAuthenticatedRequests() throws Exception {
-    mockMvc.perform(get("/api/auth/logout").cookie(sessionCookie))
-        .andExpect(status().isNoContent());
+    mockMvc.perform(get("/api/auth/session").cookie(sessionCookie))
+        .andExpect(status().isOk());
   }
 
   @Test
@@ -187,19 +180,6 @@ class CsrfApiTest extends PostgresIntegrationTest {
 
   private RequestSourceKey source(String value) {
     return RequestSourceKey.fromTrustedInput(value, new CredentialHasher(), properties);
-  }
-
-  @RestController
-  static class TestLogoutController {
-    @GetMapping("/api/auth/logout")
-    ResponseEntity<Void> get() {
-      return ResponseEntity.noContent().build();
-    }
-
-    @PostMapping("/api/auth/logout")
-    ResponseEntity<Void> post() {
-      return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
-    }
   }
 
   private record SessionTiming(Instant lastUsedAt, Instant idleExpiresAt) {}

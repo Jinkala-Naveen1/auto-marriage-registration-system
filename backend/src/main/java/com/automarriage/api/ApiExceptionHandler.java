@@ -21,7 +21,10 @@ public class ApiExceptionHandler {
   @ExceptionHandler(AuthenticationException.class)
   ResponseEntity<ApiError> authentication(AuthenticationException exception) {
     HttpStatus status = switch (exception.code()) {
-      case "CONFLICTING_AUTH_CREDENTIALS" -> HttpStatus.BAD_REQUEST;
+      case "INVALID_AUTH_REQUEST", "CONFLICTING_AUTH_CREDENTIALS" -> HttpStatus.BAD_REQUEST;
+      case "OTP_CHALLENGE_NOT_FOUND" -> HttpStatus.NOT_FOUND;
+      case "AUTH_RATE_LIMITED" -> HttpStatus.TOO_MANY_REQUESTS;
+      case "OTP_CHALLENGE_EXPIRED", "OTP_ATTEMPTS_EXCEEDED", "INVALID_OTP" -> HttpStatus.UNAUTHORIZED;
       case "AUTHENTICATION_REQUIRED", "SESSION_EXPIRED", "SESSION_REVOKED" -> HttpStatus.UNAUTHORIZED;
       default -> HttpStatus.UNAUTHORIZED;
     };

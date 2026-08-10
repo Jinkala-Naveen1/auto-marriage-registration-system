@@ -43,12 +43,17 @@ public class CsrfInterceptor implements HandlerInterceptor {
     if (sessionCredential == null) {
       return true;
     }
-    resolver.authenticateWithoutTouch(request);
-    String csrfCookie = AuthenticationResolver.cookieCredential(request, properties.csrfCookieName());
+    try {
+      resolver.authenticateWithoutTouch(request);
+    } catch (AuthenticationException exception) {
+      if (!"/api/auth/logout".equals(request.getRequestURI())
+          || (!"SESSION_REVOKED".equals(exception.code()) && !"SESSION_EXPIRED".equals(exception.code())
+          || !hasMatchingCsrfValues(request))) {
+        throw exception;
+      }
+    }
     String csrfHeader = request.getHeader(CSRF_HEADER);
-    boolean matchingDoubleSubmit = csrfCookie != null && csrfHeader != null
-        && MessageDigest.isEqual(csrfCookie.getBytes(StandardCharsets.UTF_8),
-            csrfHeader.getBytes(StandardCharsets.UTF_8));
+    boolean matchingDoubleSubmit = hasMatchingCsrfValues(request);
     var session = sessions.findByCredentialHash(hasher.hash(sessionCredential)).orElse(null);
     boolean matchesStoredHash = matchingDoubleSubmit && session != null && session.csrfHash() != null
         && hasher.matches(csrfHeader, session.csrfHash());
@@ -82,5 +87,13 @@ public class CsrfInterceptor implements HandlerInterceptor {
     response.setContentType(MediaType.APPLICATION_JSON_VALUE);
     response.getWriter().write("{\"code\":\"CSRF_VALIDATION_FAILED\","
         + "\"message\":\"CSRF validation failed\",\"errors\":[]}");
+  }
+
+  private boolean hasMatchingCsrfValues(HttpServletRequest request) {
+    String csrfCookie = AuthenticationResolver.cookieCredential(request, properties.csrfCookieName());
+    String csrfHeader = request.getHeader(CSRF_HEADER);
+    return csrfCookie != null && csrfHeader != null
+        && MessageDigest.isEqual(csrfCookie.getBytes(StandardCharsets.UTF_8),
+            csrfHeader.getBytes(StandardCharsets.UTF_8));
   }
 }
