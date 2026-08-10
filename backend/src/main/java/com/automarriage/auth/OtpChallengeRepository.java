@@ -1,0 +1,17 @@
+package com.automarriage.auth;
+
+import java.time.Instant;
+import java.util.Optional;
+import java.util.UUID;
+
+public interface OtpChallengeRepository {
+  OtpChallenge create(OtpChallenge challenge);
+
+  Optional<OtpChallenge> find(UUID id);
+
+  OtpChallenge recordFailure(UUID id, long expectedVersion, int maximumAttempts, Instant at);
+
+  OtpChallenge consume(UUID id, long expectedVersion, Instant verifiedAt);
+
+  long countCreatedSince(String mobileNumber, Instant since);
+}

@@ -39,7 +39,7 @@ class PostgresIntegrationTestSmokeTest extends PostgresIntegrationTest {
         "select count(*) from information_schema.tables "
             + "where table_schema='public' and table_name in "
             + "('users','marriage_applications','application_history','certificates',"
-            + "'operation_idempotency')",
-        Integer.class)).isEqualTo(5);
+            + "'operation_idempotency','otp_challenges','auth_sessions')",
+        Integer.class)).isEqualTo(7);
   }
 }
