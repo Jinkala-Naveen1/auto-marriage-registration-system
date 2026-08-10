@@ -19,7 +19,8 @@ public final class UnavailableOtpProvider implements OtpProvider {
   }
 
   @Override
-  public boolean verify(String mobileNumber, UUID challengeRef, String suppliedOtp) {
+  public boolean verify(
+      String mobileNumber, UUID challengeRef, String providerReference, String suppliedOtp) {
     return false;
   }
 }

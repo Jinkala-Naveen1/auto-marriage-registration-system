@@ -33,7 +33,7 @@ class OtpChallengeServiceTest {
 
   @Test
   void challengeIsMaskedHasFiveMinuteExpiryAndStoresOnlyTheOtpHash() {
-    var response = service.issue("9876543210", ClientType.WEB, "source-a");
+    var response = service.issue("9876543210", ClientType.WEB, source("source-a"));
 
     assertThat(response.maskedDestination()).isEqualTo("******3210");
     assertThat(response.expiresAt()).isEqualTo(NOW.plus(Duration.ofMinutes(5)));
@@ -43,7 +43,7 @@ class OtpChallengeServiceTest {
 
   @Test
   void normalizesTheMobileNumberBeforeCreatingAndSendingTheChallenge() {
-    var response = service.issue("+91 98765-43210", ClientType.MOBILE, "source-a");
+    var response = service.issue("+91 98765-43210", ClientType.MOBILE, source("source-a"));
 
     assertThat(repository.find(response.challengeRef()).orElseThrow().mobileNumber())
         .isEqualTo("9876543210");
@@ -51,8 +51,22 @@ class OtpChallengeServiceTest {
   }
 
   @Test
+  void derivesAStableOpaqueRequestSourceKeyBeforePersistence() {
+    String rawSource = "203.0.113.24";
+    var first = source(rawSource);
+    var second = source(rawSource);
+
+    var response = service.issue("9876543220", ClientType.WEB, first);
+
+    assertThat(first).isEqualTo(second);
+    assertThat(first.value()).doesNotContain(rawSource).matches("[0-9a-f]{64}");
+    assertThat(repository.find(response.challengeRef()).orElseThrow().requestSourceKey())
+        .isEqualTo(first.value()).doesNotContain(rawSource);
+  }
+
+  @Test
   void fifthInvalidAttemptLocksChallenge() {
-    var challenge = service.issue("9876543211", ClientType.MOBILE, "source-b");
+    var challenge = service.issue("9876543211", ClientType.MOBILE, source("source-b"));
 
     for (int attempt = 1; attempt < 5; attempt++) {
       assertAuthenticationError(
@@ -66,7 +80,7 @@ class OtpChallengeServiceTest {
 
   @Test
   void successfulChallengeReturnsNormalizedIdentityAndCannotBeReplayed() {
-    var challenge = service.issue("9876543212", ClientType.WEB, "source-c");
+    var challenge = service.issue("9876543212", ClientType.WEB, source("source-c"));
 
     assertThat(service.verify(challenge.challengeRef(), "123456"))
         .isEqualTo(new VerifiedChallenge("9876543212", ClientType.WEB));
@@ -79,10 +93,20 @@ class OtpChallengeServiceTest {
   void acceptsTheOtpVerifiedByAReplacementProvider() {
     service = new OtpChallengeService(
         repository, new ReplacementOtpProvider(), AuthProperties.defaults(), new CredentialHasher(), clock);
-    var challenge = service.issue("9876543218", ClientType.MOBILE, "source-replacement");
+    var challenge = service.issue("9876543218", ClientType.MOBILE, source("source-replacement"));
 
     assertThat(service.verify(challenge.challengeRef(), "654321"))
         .isEqualTo(new VerifiedChallenge("9876543218", ClientType.MOBILE));
+  }
+
+  @Test
+  void externalProviderCanIssueAndLaterVerifyItsOwnChallenge() {
+    service = new OtpChallengeService(
+        repository, new OpaqueExternalProvider(), AuthProperties.defaults(), new CredentialHasher(), clock);
+    var challenge = service.issue("9876543219", ClientType.MOBILE, source("source-external"));
+
+    assertThat(service.verify(challenge.challengeRef(), "654321"))
+        .isEqualTo(new VerifiedChallenge("9876543219", ClientType.MOBILE));
   }
 
   @Test
@@ -90,14 +114,13 @@ class OtpChallengeServiceTest {
     var hasher = new CredentialHasher();
     var challengeRef = UUID.randomUUID();
 
-    assertThat(new DevelopmentOtpProvider(hasher, AuthProperties.defaults())
-        .send("9876543210", challengeRef).otpHash())
-        .isNotEqualTo(hasher.hash(challengeRef + ":123456"));
+    assertThat(new DevelopmentOtpProvider().send("9876543210", challengeRef).providerReference())
+        .isNotBlank();
   }
 
   @Test
   void challengeExpiresAtTheExactExpiryBoundary() {
-    var challenge = service.issue("9876543213", ClientType.MOBILE, "source-d");
+    var challenge = service.issue("9876543213", ClientType.MOBILE, source("source-d"));
     clock.set(NOW.plus(Duration.ofMinutes(5)));
 
     assertAuthenticationError(
@@ -106,14 +129,14 @@ class OtpChallengeServiceTest {
 
   @Test
   void resendCooldownExpiresAtTheExactThirtySecondBoundary() {
-    service.issue("9876543214", ClientType.MOBILE, "source-e");
+    service.issue("9876543214", ClientType.MOBILE, source("source-e"));
     clock.set(NOW.plusSeconds(29));
 
     assertAuthenticationError(
-        () -> service.issue("9876543214", ClientType.MOBILE, "source-e"), "AUTH_RATE_LIMITED");
+        () -> service.issue("9876543214", ClientType.MOBILE, source("source-e")), "AUTH_RATE_LIMITED");
 
     clock.set(NOW.plusSeconds(30));
-    assertThat(service.issue("9876543214", ClientType.MOBILE, "source-e").challengeRef())
+    assertThat(service.issue("9876543214", ClientType.MOBILE, source("source-e")).challengeRef())
         .isNotNull();
   }
 
@@ -124,7 +147,7 @@ class OtpChallengeServiceTest {
     }
 
     assertAuthenticationError(
-        () -> service.issue("9876543215", ClientType.WEB, "source-f"), "AUTH_RATE_LIMITED");
+        () -> service.issue("9876543215", ClientType.WEB, source("source-f")), "AUTH_RATE_LIMITED");
   }
 
   @Test
@@ -136,9 +159,9 @@ class OtpChallengeServiceTest {
     }
 
     var first = authenticationException(
-        () -> service.issue("9876543216", ClientType.WEB, "source-g"));
+        () -> service.issue("9876543216", ClientType.WEB, source("source-g")));
     var second = authenticationException(
-        () -> service.issue("9876543217", ClientType.WEB, "source-g"));
+        () -> service.issue("9876543217", ClientType.WEB, source("source-g")));
 
     assertThat(first.code()).isEqualTo(second.code()).isEqualTo("AUTH_RATE_LIMITED");
     assertThat(first.getMessage()).isEqualTo(second.getMessage());
@@ -152,6 +175,10 @@ class OtpChallengeServiceTest {
 
   private static AuthenticationException authenticationException(ThrowingRunnable action) {
     return assertThrows(AuthenticationException.class, action::run);
+  }
+
+  private static RequestSourceKey source(String rawSource) {
+    return RequestSourceKey.fromTrustedInput(rawSource, new CredentialHasher(), AuthProperties.defaults());
   }
 
   private static OtpChallenge challenge(String mobileNumber, Instant createdAt) {
@@ -200,13 +227,11 @@ class OtpChallengeServiceTest {
     @Override
     public Delivery send(String mobileNumber, UUID challengeRef) {
       sentMobileNumbers.add(mobileNumber);
-      return new Delivery(
-          "provider-" + challengeRef,
-          hasher.hash("test-only-otp-pepper:" + challengeRef + ":123456"));
+      return new Delivery("provider-" + challengeRef);
     }
 
     @Override
-    public boolean verify(String mobileNumber, UUID challengeRef, String suppliedOtp) {
+    public boolean verify(String mobileNumber, UUID challengeRef, String providerReference, String suppliedOtp) {
       return "123456".equals(suppliedOtp);
     }
 
@@ -220,13 +245,23 @@ class OtpChallengeServiceTest {
 
     @Override
     public Delivery send(String mobileNumber, UUID challengeRef) {
-      return new Delivery(
-          "replacement-" + challengeRef,
-          hasher.hash("test-only-otp-pepper:" + challengeRef + ":654321"));
+      return new Delivery("replacement-" + challengeRef);
     }
 
     @Override
-    public boolean verify(String mobileNumber, UUID challengeRef, String suppliedOtp) {
+    public boolean verify(String mobileNumber, UUID challengeRef, String providerReference, String suppliedOtp) {
+      return "654321".equals(suppliedOtp);
+    }
+  }
+
+  private static final class OpaqueExternalProvider implements OtpProvider {
+    @Override
+    public Delivery send(String mobileNumber, UUID challengeRef) {
+      return new Delivery("external-" + challengeRef);
+    }
+
+    @Override
+    public boolean verify(String mobileNumber, UUID challengeRef, String providerReference, String suppliedOtp) {
       return "654321".equals(suppliedOtp);
     }
   }
@@ -275,6 +310,12 @@ class OtpChallengeServiceTest {
           challenge.verifiedAt(), challenge.version() + 1);
       challenges.put(id, updated);
       return updated;
+    }
+
+    @Override
+    public OtpChallenge recordFailureAtomically(UUID id, int maximumAttempts, Instant at) {
+      var challenge = requirePending(id, find(id).orElseThrow().version(), at);
+      return recordFailure(id, challenge.version(), maximumAttempts, at);
     }
 
     @Override

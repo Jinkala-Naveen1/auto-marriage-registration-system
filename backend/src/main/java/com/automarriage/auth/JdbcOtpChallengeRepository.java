@@ -74,6 +74,17 @@ public class JdbcOtpChallengeRepository implements OtpChallengeRepository {
 
   @Override
   @Transactional
+  public OtpChallenge recordFailureAtomically(UUID id, int maximumAttempts, Instant at) {
+    int updated = jdbc.update("update otp_challenges set failed_attempts = failed_attempts + 1, "
+            + "state = case when failed_attempts + 1 >= ? then 'LOCKED' else 'PENDING' end, "
+            + "version = version + 1 where id = ? and state = 'PENDING' and expires_at > ?",
+        maximumAttempts, id, timestamp(at));
+    requireUpdated(updated);
+    return require(id);
+  }
+
+  @Override
+  @Transactional
   public OtpChallenge consume(UUID id, long expectedVersion, Instant verifiedAt) {
     int updated = jdbc.update("update otp_challenges set state = 'VERIFIED', verified_at = ?, "
             + "version = version + 1 where id = ? and version = ? and state = 'PENDING' "

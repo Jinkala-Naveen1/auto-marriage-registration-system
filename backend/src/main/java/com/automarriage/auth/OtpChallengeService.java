@@ -29,9 +29,9 @@ public class OtpChallengeService {
     this.clock = clock;
   }
 
-  public ChallengeResponse issue(String mobileNumber, ClientType clientType, String requestSourceKey) {
+  public ChallengeResponse issue(String mobileNumber, ClientType clientType, RequestSourceKey requestSourceKey) {
     String normalizedMobileNumber = normalize(mobileNumber);
-    if (clientType == null || requestSourceKey == null || requestSourceKey.isBlank()) {
+    if (clientType == null || requestSourceKey == null) {
       throw invalidRequest();
     }
 
@@ -39,11 +39,11 @@ public class OtpChallengeService {
     UUID challengeRef = UUID.randomUUID();
     var challenge = repository.createIfAllowed(
         normalizedMobileNumber,
-        requestSourceKey,
+        requestSourceKey.value(),
         now.minus(properties.resendCooldown()),
         now.minus(properties.challengeTtl()),
         properties.maximumAttempts(),
-        () -> newChallenge(challengeRef, normalizedMobileNumber, requestSourceKey, clientType, now))
+        () -> newChallenge(challengeRef, normalizedMobileNumber, requestSourceKey.value(), clientType, now))
         .orElseThrow(OtpChallengeService::rateLimited);
     return new ChallengeResponse(challengeRef, mask(normalizedMobileNumber), challenge.expiresAt());
   }
@@ -58,12 +58,12 @@ public class OtpChallengeService {
         .orElseThrow(() -> new AuthenticationException("OTP_CHALLENGE_NOT_FOUND", "OTP challenge not found"));
     ensureVerifiable(challenge, now);
 
-    boolean providerVerified = provider.verify(challenge.mobileNumber(), challengeRef, suppliedOtp);
-    boolean hashVerified = hasher.matches(otpHashValue(challengeRef, suppliedOtp), challenge.otpHash());
+    boolean providerVerified = provider.verify(
+        challenge.mobileNumber(), challengeRef, challenge.providerReference(), suppliedOtp);
+    boolean hashVerified = hasher.matches(challenge.providerReference(), challenge.otpHash());
     if (!providerVerified || !hashVerified) {
       try {
-        var failed = repository.recordFailure(
-            challenge.id(), challenge.version(), properties.maximumAttempts(), now);
+        var failed = repository.recordFailureAtomically(challenge.id(), properties.maximumAttempts(), now);
         if (LOCKED.equals(failed.state())) {
           throw attemptsExceeded();
         }
@@ -123,10 +123,6 @@ public class OtpChallengeService {
     return "******" + mobileNumber.substring(mobileNumber.length() - 4);
   }
 
-  private String otpHashValue(UUID challengeRef, String otp) {
-    return properties.otpHashPepper() + ":" + challengeRef + ":" + otp;
-  }
-
   private OtpChallenge newChallenge(
       UUID challengeRef,
       String mobileNumber,
@@ -139,7 +135,7 @@ public class OtpChallengeService {
         mobileNumber,
         requestSourceKey,
         clientType,
-        validOtpHash(delivery.otpHash()),
+        hasher.hash(validProviderReference(delivery.providerReference())),
         delivery.providerReference(),
         PENDING,
         0,
@@ -150,11 +146,11 @@ public class OtpChallengeService {
         0L);
   }
 
-  private static String validOtpHash(String otpHash) {
-    if (otpHash == null || !otpHash.matches("[0-9a-f]{64}")) {
-      throw new IllegalStateException("OTP provider did not return a valid OTP hash");
+  private static String validProviderReference(String providerReference) {
+    if (providerReference == null || providerReference.isBlank()) {
+      throw new IllegalStateException("OTP provider did not return a provider reference");
     }
-    return otpHash;
+    return providerReference;
   }
 
   private static AuthenticationException invalidRequest() {

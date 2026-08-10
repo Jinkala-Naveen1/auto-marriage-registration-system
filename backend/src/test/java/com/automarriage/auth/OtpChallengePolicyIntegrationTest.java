@@ -36,28 +36,28 @@ class OtpChallengePolicyIntegrationTest extends PostgresIntegrationTest {
 
   @Test
   void databaseRateLimitAppliesAcrossMobileNumbersForTheSameRequestSource() {
-    var service = service(new DevelopmentOtpProvider(hasher, AuthProperties.defaults()));
+    var service = service(new DevelopmentOtpProvider());
     for (String mobileNumber : List.of(
         "9876543210", "9876543211", "9876543212", "9876543213", "9876543214")) {
-      service.issue(mobileNumber, ClientType.MOBILE, "source-rate-key");
+      service.issue(mobileNumber, ClientType.MOBILE, source("source-rate-key"));
     }
 
-    assertThatThrownBy(() -> service.issue("9876543215", ClientType.MOBILE, "source-rate-key"))
+    assertThatThrownBy(() -> service.issue("9876543215", ClientType.MOBILE, source("source-rate-key")))
         .isInstanceOfSatisfying(AuthenticationException.class,
             error -> assertThat(error.code()).isEqualTo("AUTH_RATE_LIMITED"));
   }
 
   @Test
   void resendCooldownAllowsTheExactThirtySecondDatabaseBoundary() {
-    service(new DevelopmentOtpProvider(hasher, AuthProperties.defaults()))
-        .issue("9876543217", ClientType.WEB, "source-boundary");
+    service(new DevelopmentOtpProvider())
+        .issue("9876543217", ClientType.WEB, source("source-boundary"));
 
     assertThatThrownBy(() -> serviceAt(NOW.plusSeconds(29))
-        .issue("9876543217", ClientType.WEB, "source-boundary"))
+        .issue("9876543217", ClientType.WEB, source("source-boundary")))
         .isInstanceOfSatisfying(AuthenticationException.class,
             error -> assertThat(error.code()).isEqualTo("AUTH_RATE_LIMITED"));
     assertThat(serviceAt(NOW.plusSeconds(30))
-        .issue("9876543217", ClientType.WEB, "source-boundary").challengeRef()).isNotNull();
+        .issue("9876543217", ClientType.WEB, source("source-boundary")).challengeRef()).isNotNull();
   }
 
   @Test
@@ -85,6 +85,33 @@ class OtpChallengePolicyIntegrationTest extends PostgresIntegrationTest {
     }
   }
 
+  @Test
+  void concurrentInvalidAttemptsAllCountUntilTheChallengeLocks() throws Exception {
+    var service = service(new BarrierInvalidOtpProvider(hasher, 5));
+    var challenge = service.issue("9876543218", ClientType.WEB, source("source-invalid-concurrent"));
+    try (ExecutorService executor = Executors.newFixedThreadPool(5)) {
+      var results = executor.invokeAll(List.<Callable<String>>of(
+          () -> verifyCode(service, challenge.challengeRef()),
+          () -> verifyCode(service, challenge.challengeRef()),
+          () -> verifyCode(service, challenge.challengeRef()),
+          () -> verifyCode(service, challenge.challengeRef()),
+          () -> verifyCode(service, challenge.challengeRef())))
+          .stream().map(result -> {
+            try {
+              return result.get();
+            } catch (Exception exception) {
+              throw new AssertionError(exception);
+            }
+          }).toList();
+
+      assertThat(results).containsExactlyInAnyOrder(
+          "INVALID_OTP", "INVALID_OTP", "INVALID_OTP", "INVALID_OTP", "OTP_ATTEMPTS_EXCEEDED");
+      assertThat(repository.find(challenge.challengeRef()).orElseThrow())
+          .extracting(OtpChallenge::failedAttempts, OtpChallenge::state)
+          .containsExactly(5, "LOCKED");
+    }
+  }
+
   private OtpChallengeService service(OtpProvider provider) {
     return serviceAt(NOW, provider, repository);
   }
@@ -94,7 +121,7 @@ class OtpChallengePolicyIntegrationTest extends PostgresIntegrationTest {
   }
 
   private OtpChallengeService serviceAt(Instant instant) {
-    return serviceAt(instant, new DevelopmentOtpProvider(hasher, AuthProperties.defaults()), repository);
+    return serviceAt(instant, new DevelopmentOtpProvider(), repository);
   }
 
   private OtpChallengeService serviceAt(Instant instant, OtpProvider provider) {
@@ -111,13 +138,26 @@ class OtpChallengePolicyIntegrationTest extends PostgresIntegrationTest {
         Clock.fixed(instant, ZoneOffset.UTC));
   }
 
-  private static String issueCode(OtpChallengeService service, String mobileNumber, String source) {
+  private String issueCode(OtpChallengeService service, String mobileNumber, String source) {
     try {
-      service.issue(mobileNumber, ClientType.WEB, source);
+      service.issue(mobileNumber, ClientType.WEB, source(source));
       return "ISSUED";
     } catch (AuthenticationException exception) {
       return exception.code();
     }
+  }
+
+  private static String verifyCode(OtpChallengeService service, UUID challengeRef) {
+    try {
+      service.verify(challengeRef, "111111");
+      return "VERIFIED";
+    } catch (AuthenticationException exception) {
+      return exception.code();
+    }
+  }
+
+  private RequestSourceKey source(String rawSource) {
+    return RequestSourceKey.fromTrustedInput(rawSource, hasher, AuthProperties.defaults());
   }
 
   private static final class CountingOtpProvider implements OtpProvider {
@@ -131,18 +171,41 @@ class OtpChallengePolicyIntegrationTest extends PostgresIntegrationTest {
     @Override
     public Delivery send(String mobileNumber, UUID challengeRef) {
       sentChallengeCount.incrementAndGet();
-      return new Delivery(
-          "barrier-" + challengeRef,
-          hasher.hash("test-only-otp-pepper:" + challengeRef + ":123456"));
+      return new Delivery("barrier-" + challengeRef);
     }
 
     @Override
-    public boolean verify(String mobileNumber, UUID challengeRef, String suppliedOtp) {
+    public boolean verify(String mobileNumber, UUID challengeRef, String providerReference, String suppliedOtp) {
       return "123456".equals(suppliedOtp);
     }
 
     int sentChallengeCount() {
       return sentChallengeCount.get();
+    }
+  }
+
+  private static final class BarrierInvalidOtpProvider implements OtpProvider {
+    private final CredentialHasher hasher;
+    private final CyclicBarrier verificationBarrier;
+
+    private BarrierInvalidOtpProvider(CredentialHasher hasher, int parties) {
+      this.hasher = hasher;
+      verificationBarrier = new CyclicBarrier(parties);
+    }
+
+    @Override
+    public Delivery send(String mobileNumber, UUID challengeRef) {
+      return new Delivery("invalid-" + challengeRef);
+    }
+
+    @Override
+    public boolean verify(String mobileNumber, UUID challengeRef, String providerReference, String suppliedOtp) {
+      try {
+        verificationBarrier.await();
+      } catch (Exception exception) {
+        throw new IllegalStateException(exception);
+      }
+      return false;
     }
   }
 
@@ -190,6 +253,11 @@ class OtpChallengePolicyIntegrationTest extends PostgresIntegrationTest {
     @Override
     public OtpChallenge recordFailure(UUID id, long expectedVersion, int maximumAttempts, Instant at) {
       return delegate.recordFailure(id, expectedVersion, maximumAttempts, at);
+    }
+
+    @Override
+    public OtpChallenge recordFailureAtomically(UUID id, int maximumAttempts, Instant at) {
+      return delegate.recordFailureAtomically(id, maximumAttempts, at);
     }
 
     @Override

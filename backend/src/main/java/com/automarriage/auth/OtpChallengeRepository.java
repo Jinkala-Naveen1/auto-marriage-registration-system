@@ -20,6 +20,8 @@ public interface OtpChallengeRepository {
 
   OtpChallenge recordFailure(UUID id, long expectedVersion, int maximumAttempts, Instant at);
 
+  OtpChallenge recordFailureAtomically(UUID id, int maximumAttempts, Instant at);
+
   OtpChallenge consume(UUID id, long expectedVersion, Instant verifiedAt);
 
   long countCreatedSince(String mobileNumber, Instant since);
