@@ -2,7 +2,9 @@ package com.automarriage;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
+import org.flywaydb.core.Flyway;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -32,6 +34,7 @@ public abstract class PostgresIntegrationTest {
 @SpringBootTest
 class PostgresIntegrationTestSmokeTest extends PostgresIntegrationTest {
   @Autowired JdbcTemplate jdbc;
+  @Autowired DataSource dataSource;
 
   @Test
   void flywayCreatesPersistentPrototypeTables() {
@@ -53,5 +56,41 @@ class PostgresIntegrationTestSmokeTest extends PostgresIntegrationTest {
             "otp_challenges_expires_at_idx",
             "auth_sessions_idle_expires_at_idx",
             "auth_sessions_absolute_expires_at_idx");
+    assertThat(indexDefinition("otp_challenges_expires_at_idx")).contains("(expires_at)");
+    assertThat(indexDefinition("auth_sessions_idle_expires_at_idx"))
+        .contains("(idle_expires_at)");
+    assertThat(indexDefinition("auth_sessions_absolute_expires_at_idx"))
+        .contains("(absolute_expires_at)");
+  }
+
+  @Test
+  void flywayUpgradesOriginalV3SchemaWithTheExpiryCleanupMigration() {
+    String schema = "task2_original_v3_upgrade";
+    jdbc.execute("drop schema if exists " + schema + " cascade");
+    try {
+      var original = flyway(schema, "classpath:db/upgrade/original-v3");
+      assertThat(original.migrate().migrationsExecuted).isEqualTo(3);
+
+      var current = flyway(schema, "classpath:db/migration");
+      assertThat(current.migrate().migrationsExecuted).isEqualTo(1);
+      assertThat(current.info().current().getVersion().getVersion()).isEqualTo("4");
+    } finally {
+      jdbc.execute("drop schema if exists " + schema + " cascade");
+    }
+  }
+
+  private String indexDefinition(String indexName) {
+    return jdbc.queryForObject("select indexdef from pg_indexes where schemaname = 'public' "
+        + "and indexname = ?", String.class, indexName);
+  }
+
+  private Flyway flyway(String schema, String location) {
+    return Flyway.configure()
+        .dataSource(dataSource)
+        .schemas(schema)
+        .defaultSchema(schema)
+        .createSchemas(true)
+        .locations(location)
+        .load();
   }
 }
