@@ -41,10 +41,7 @@ public class CsrfInterceptor implements HandlerInterceptor {
     if (sessionCredential == null) {
       return true;
     }
-    AuthenticatedPrincipal principal = resolver.resolve(request);
-    if (principal.clientType() != ClientType.WEB) {
-      return true;
-    }
+    resolver.resolve(request);
     String csrfCookie = AuthenticationResolver.cookieCredential(request, properties.csrfCookieName());
     String csrfHeader = request.getHeader(CSRF_HEADER);
     boolean matchingDoubleSubmit = csrfCookie != null && csrfHeader != null

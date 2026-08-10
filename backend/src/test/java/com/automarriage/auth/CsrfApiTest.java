@@ -73,10 +73,26 @@ class CsrfApiTest extends PostgresIntegrationTest {
   }
 
   @Test
+  void mobileCredentialSuppliedInTheSessionCookieDoesNotBypassCsrfValidation() throws Exception {
+    mockMvc.perform(post("/api/auth/logout")
+            .cookie(new Cookie(properties.sessionCookieName(), mobileCredential)))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("CSRF_VALIDATION_FAILED"));
+  }
+
+  @Test
   void matchingCsrfCookieAndHeaderAllowCookieMutation() throws Exception {
     mockMvc.perform(post("/api/auth/logout")
             .cookie(sessionCookie, csrfCookie).header("X-CSRF-Token", csrfCookie.getValue()))
         .andExpect(status().isNoContent());
+  }
+
+  @Test
+  void cookieMutationRejectsMismatchedCsrfCookieAndHeader() throws Exception {
+    mockMvc.perform(post("/api/auth/logout")
+            .cookie(sessionCookie, csrfCookie).header("X-CSRF-Token", "different-csrf-token"))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("CSRF_VALIDATION_FAILED"));
   }
 
   @Test
