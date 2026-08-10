@@ -4,8 +4,10 @@ import com.automarriage.api.ApplicationResponse;
 import com.automarriage.api.ApplicationSummary;
 import com.automarriage.api.ApiError;
 import com.automarriage.draft.ApplicationDraft;
+import com.automarriage.submission.InvalidIdempotencyKeyException;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import java.util.*;
@@ -55,7 +57,24 @@ class ApiController {
     return store.update(store.user(auth),id,expectedVersion(ifMatch),body);
   }
   @PostMapping("/applications/{id}/submit")
-  ApplicationResponse submit(@RequestHeader("Authorization") String auth,@PathVariable String id) { return store.submit(store.user(auth),id); }
+  @ApiResponses({
+      @ApiResponse(responseCode = "200", description = "Application submitted"),
+      @ApiResponse(responseCode = "400", description = "Application is not ready",
+          content = @Content(schema = @Schema(implementation = ApiError.class))),
+      @ApiResponse(responseCode = "409", description = "Submission conflict",
+          content = @Content(schema = @Schema(implementation = ApiError.class))),
+      @ApiResponse(responseCode = "428", description = "Submission precondition is required",
+          content = @Content(schema = @Schema(implementation = ApiError.class)))
+  })
+  ApplicationResponse submit(
+      @RequestHeader("Authorization") String auth,
+      @Parameter(required = true, description = "Quoted current application version")
+      @RequestHeader(value=HttpHeaders.IF_MATCH,required=false) String ifMatch,
+      @Parameter(required = true, description = "Opaque replay key containing 8-128 permitted ASCII characters")
+      @RequestHeader(value="Idempotency-Key",required=false) String key,
+      @PathVariable String id) {
+    return store.submit(store.user(auth),id,expectedVersion(ifMatch),idempotencyKey(key));
+  }
 
   @GetMapping("/registrar/applications")
   List<ApplicationResponse> queue(@RequestHeader("Authorization") String auth) { return store.queue(store.user(auth)); }
@@ -79,5 +98,12 @@ class ApiController {
     } catch (NumberFormatException e) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"If-Match must be a quoted version",e);
     }
+  }
+
+  private static String idempotencyKey(String value) {
+    if (value == null)
+      throw new ResponseStatusException(HttpStatus.PRECONDITION_REQUIRED,"Idempotency-Key is required");
+    if (!value.matches("[A-Za-z0-9._:-]{8,128}")) throw new InvalidIdempotencyKeyException();
+    return value;
   }
 }

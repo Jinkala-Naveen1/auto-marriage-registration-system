@@ -7,6 +7,7 @@ import com.automarriage.draft.ApplicationDraft;
 import com.automarriage.draft.ApplicationPayload;
 import com.automarriage.draft.DraftValidationException;
 import com.automarriage.draft.DraftValidationService;
+import com.automarriage.lifecycle.ApplicationLifecycle;
 import com.automarriage.persistence.ApplicationRecord;
 import com.automarriage.persistence.ApplicationRepository;
 import com.automarriage.persistence.CertificateRecord;
@@ -14,6 +15,7 @@ import com.automarriage.persistence.CertificateRepository;
 import com.automarriage.persistence.StaleApplicationVersionException;
 import com.automarriage.persistence.UserRecord;
 import com.automarriage.persistence.UserRepository;
+import com.automarriage.submission.SubmissionService;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -36,6 +38,8 @@ class Store {
   final ApplicationRepository applicationRepository;
   final CertificateRepository certificateRepository;
   final DraftValidationService draftValidation;
+  final SubmissionService submissionService;
+  final ApplicationLifecycle lifecycle;
   final ConcurrentHashMap<String, UUID> tokens = new ConcurrentHashMap<>();
 
   @Autowired
@@ -43,11 +47,15 @@ class Store {
       UserRepository users,
       ApplicationRepository applicationRepository,
       CertificateRepository certificateRepository,
-      DraftValidationService draftValidation) {
+      DraftValidationService draftValidation,
+      SubmissionService submissionService,
+      ApplicationLifecycle lifecycle) {
     this.users = users;
     this.applicationRepository = applicationRepository;
     this.certificateRepository = certificateRepository;
     this.draftValidation = draftValidation;
+    this.submissionService = submissionService;
+    this.lifecycle = lifecycle;
     users.seedRegistrar("9000000000");
   }
 
@@ -56,7 +64,7 @@ class Store {
       ApplicationRepository applicationRepository,
       CertificateRepository certificateRepository) {
     this(users, applicationRepository, certificateRepository,
-        new DraftValidationService(Clock.systemUTC()));
+        new DraftValidationService(Clock.systemUTC()), null, new ApplicationLifecycle());
   }
 
   Map<String, Object> login(String mobile, String otp) {
@@ -130,32 +138,35 @@ class Store {
     }
   }
 
-  ApplicationResponse submit(User user, String id) {
-    var current = owned(user, id);
-    var status = current.status();
-    if (!Set.of("DRAFT", "CORRECTION_REQUESTED").contains(status)) {
-      conflict("Application cannot be submitted");
+  ApplicationResponse submit(User user, String id, long expectedVersion, String idempotencyKey) {
+    UUID applicationId;
+    try {
+      applicationId = UUID.fromString(id);
+    } catch (IllegalArgumentException exception) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Application not found");
     }
-    LegacySubmissionCompatibility.validateComplete(current.payload());
-    return response(transitionRecord(current, status, "SUBMITTED", "Submitted by citizen", user));
+    return submissionService.submit(user(user), applicationId, expectedVersion, idempotencyKey);
   }
 
   @Transactional
   ApplicationResponse decide(User registrar, String id, String action, String reason) {
     requireRole(registrar, "REGISTRAR");
     var app = find(id);
-    if (!"SUBMITTED".equals(app.status())) conflict("Only submitted applications can be reviewed");
     switch (action) {
       case "request-correction" -> {
         if (reason == null || reason.isBlank()) bad("Correction reason is required");
-        app = transitionRecord(app, "SUBMITTED", "CORRECTION_REQUESTED", reason, registrar);
+        lifecycle.requireAllowed(app.status(), "CORRECTION_REQUESTED", registrar.role());
+        app = transitionRecord(app, app.status(), "CORRECTION_REQUESTED", reason, registrar);
       }
       case "reject" -> {
         if (reason == null || reason.isBlank()) bad("Rejection reason is required");
-        app = transitionRecord(app, "SUBMITTED", "REJECTED", reason, registrar);
+        lifecycle.requireAllowed(app.status(), "REJECTED", registrar.role());
+        app = transitionRecord(app, app.status(), "REJECTED", reason, registrar);
       }
       case "approve" -> {
-        app = transitionRecord(app, "SUBMITTED", "APPROVED", "Approved for draft certificate", registrar);
+        lifecycle.requireAllowed(app.status(), "APPROVED", registrar.role());
+        app = transitionRecord(
+            app, app.status(), "APPROVED", "Approved for draft certificate", registrar);
         certificateRepository.createDraft(app.id());
       }
       default -> bad("Unknown decision");

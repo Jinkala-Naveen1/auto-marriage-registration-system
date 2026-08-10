@@ -2,6 +2,11 @@ package com.automarriage.api;
 
 import com.automarriage.draft.DraftSchemaCompatibilityException;
 import com.automarriage.draft.DraftValidationException;
+import com.automarriage.lifecycle.InvalidLifecycleTransitionException;
+import com.automarriage.persistence.StaleApplicationVersionException;
+import com.automarriage.submission.IdempotencyKeyReusedException;
+import com.automarriage.submission.InvalidIdempotencyKeyException;
+import com.automarriage.submission.SubmissionNotReadyException;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -12,6 +17,39 @@ import org.springframework.web.server.ResponseStatusException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
+  @ExceptionHandler(SubmissionNotReadyException.class)
+  ResponseEntity<ApiError> submissionReadiness(SubmissionNotReadyException exception) {
+    var errors = exception.violations().stream()
+        .map(v -> new ApiError.FieldError(v.code(), v.field(), v.message()))
+        .toList();
+    return ResponseEntity.badRequest().body(
+        new ApiError("SUBMISSION_NOT_READY", exception.getMessage(), errors));
+  }
+
+  @ExceptionHandler(InvalidIdempotencyKeyException.class)
+  ResponseEntity<ApiError> invalidIdempotencyKey(InvalidIdempotencyKeyException exception) {
+    return ResponseEntity.badRequest()
+        .body(new ApiError("INVALID_IDEMPOTENCY_KEY", exception.getMessage()));
+  }
+
+  @ExceptionHandler(IdempotencyKeyReusedException.class)
+  ResponseEntity<ApiError> idempotencyKeyReused(IdempotencyKeyReusedException exception) {
+    return ResponseEntity.status(HttpStatus.CONFLICT)
+        .body(new ApiError("IDEMPOTENCY_KEY_REUSED", exception.getMessage()));
+  }
+
+  @ExceptionHandler(InvalidLifecycleTransitionException.class)
+  ResponseEntity<ApiError> invalidLifecycle(InvalidLifecycleTransitionException exception) {
+    return ResponseEntity.status(HttpStatus.CONFLICT)
+        .body(new ApiError("INVALID_LIFECYCLE_TRANSITION", exception.getMessage()));
+  }
+
+  @ExceptionHandler(StaleApplicationVersionException.class)
+  ResponseEntity<ApiError> staleVersion(StaleApplicationVersionException exception) {
+    return ResponseEntity.status(HttpStatus.CONFLICT)
+        .body(new ApiError("STALE_APPLICATION_VERSION", exception.getMessage()));
+  }
+
   @ExceptionHandler(DraftValidationException.class)
   ResponseEntity<ApiError> validation(DraftValidationException exception) {
     var errors = exception.violations().stream()

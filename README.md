@@ -67,10 +67,18 @@ mvn -f backend/pom.xml test
 - `POST /api/applications` creates a typed version-1 draft.
 - `GET /api/applications/{id}` resumes the complete owned draft.
 - `PUT /api/applications/{id}` replaces the editable draft and requires a quoted `If-Match` version.
+- `POST /api/applications/{id}/submit` requires the current quoted `If-Match` version and an
+  `Idempotency-Key` containing 8–128 ASCII letters, digits, `.`, `_`, `:`, or `-`.
 - `GET /api/applications/mine` returns privacy-safe summaries rather than identity or full address data.
 - `GET /v3/api-docs` publishes the executable OpenAPI contract.
 
 Drafts may be incomplete, but every supplied value is validated. Unknown JSON fields and server-owned fields are rejected. PostgreSQL JSONB remains authoritative, and recognized prototype payload values are mapped without silently discarding unmapped legacy data.
+
+Submission requires bride and groom names and birth dates, marriage date, venue and place,
+at least two named witnesses, and both parties to be at least 18 on the marriage date. A
+successful retry with the same application, version, actor, and idempotency key returns the
+original response without creating another lifecycle transition. Reusing that key for a
+different request returns `IDEMPOTENCY_KEY_REUSED`.
 
 ## Run mobile app
 

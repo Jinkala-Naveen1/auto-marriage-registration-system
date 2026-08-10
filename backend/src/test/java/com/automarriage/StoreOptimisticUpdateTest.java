@@ -67,9 +67,11 @@ class StoreOptimisticUpdateTest {
               completePayload().draft().witnesses(), null)));
       applications.awaitPausedRead();
 
-      var winningSubmission = store.submit(citizen, applicationId.toString());
+      var winningSubmission = applications.transition(
+          applicationId, 0L, "DRAFT", "SUBMITTED", "Submitted by citizen",
+          new UserRecord(ownerId, "9876543210", "CITIZEN"), Instant.now());
       assertThat(winningSubmission.status()).isEqualTo("SUBMITTED");
-      assertThat(winningSubmission.draft().bride().legalName()).isEqualTo("Winning Bride");
+      assertThat(winningSubmission.payload().draft().bride().legalName()).isEqualTo("Winning Bride");
       assertThat(winningSubmission.version()).isEqualTo(1L);
 
       applications.resumePausedRead();

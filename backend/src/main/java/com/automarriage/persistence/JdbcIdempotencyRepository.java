@@ -23,6 +23,13 @@ public class JdbcIdempotencyRepository implements IdempotencyRepository {
   }
 
   @Override
+  public void lock(UUID actorId, String operation, String key) {
+    jdbc.queryForList(
+        "select pg_advisory_xact_lock(hashtextextended(?, 0))",
+        actorId + "\n" + operation + "\n" + key);
+  }
+
+  @Override
   public Optional<IdempotencyRecord> find(UUID actorId, String operation, String key) {
     return jdbc.query(SELECT, this::map, actorId, operation, key).stream().findFirst();
   }

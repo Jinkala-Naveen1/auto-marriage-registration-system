@@ -105,7 +105,9 @@ class EndToEndApiTest extends PostgresIntegrationTest {
         id, "MAR-1998", citizen.userId(), legacy, Timestamp.from(now), Timestamp.from(now));
 
     mockMvc.perform(post("/api/applications/{id}/submit", id)
-            .header(HttpHeaders.AUTHORIZATION, citizen.authorization()))
+            .header(HttpHeaders.AUTHORIZATION, citizen.authorization())
+            .header(HttpHeaders.IF_MATCH, "\"0\"")
+            .header("Idempotency-Key", "prototype-submit-key"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.status").value("SUBMITTED"))
         .andExpect(jsonPath("$.draft.bride.legalName").value("Sita"));

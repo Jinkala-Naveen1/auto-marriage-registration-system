@@ -22,7 +22,11 @@ class ApplicationOpenApiTest extends PostgresIntegrationTest {
         .andExpect(jsonPath("$.components.schemas.ApplicationDraft").exists())
         .andExpect(jsonPath("$.components.schemas.PartyDraft.properties.legalName.maxLength").value(200))
         .andExpect(jsonPath("$.paths['/api/applications/{id}'].put.parameters[?(@.name=='If-Match')]").exists())
+        .andExpect(jsonPath("$.paths['/api/applications/{id}/submit'].post.parameters[?(@.name=='If-Match' && @.required==true)]").exists())
+        .andExpect(jsonPath("$.paths['/api/applications/{id}/submit'].post.parameters[?(@.name=='Idempotency-Key' && @.required==true)]").exists())
+        .andExpect(jsonPath("$.paths['/api/applications/{id}/submit'].post.responses['400'].content.*.schema['$ref']").value("#/components/schemas/ApiError"))
         .andExpect(jsonPath("$.components.schemas.ApiError").exists())
+        .andExpect(jsonPath("$.components.schemas.IdempotencyRecord").doesNotExist())
         .andExpect(jsonPath("$.components.schemas.ApplicationResponse.properties.retainedLegacy").doesNotExist());
   }
 }
