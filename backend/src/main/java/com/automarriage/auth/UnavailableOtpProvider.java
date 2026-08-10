@@ -14,13 +14,13 @@ import org.springframework.stereotype.Component;
 @ConditionalOnMissingBean(OtpProvider.class)
 public final class UnavailableOtpProvider implements OtpProvider {
   @Override
-  public Delivery send(String mobileNumber, UUID challengeRef) {
+  public Delivery send(String mobileNumber, UUID challengeRef, OtpVerifier verifier) {
     throw new AuthenticationException("AUTH_RATE_LIMITED", "Unable to issue an OTP challenge");
   }
 
   @Override
   public boolean verify(
-      String mobileNumber, UUID challengeRef, String providerReference, String suppliedOtp) {
+      String mobileNumber, UUID challengeRef, ProviderReference providerReference, String suppliedOtp) {
     return false;
   }
 }

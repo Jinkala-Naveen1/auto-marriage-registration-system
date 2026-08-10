@@ -17,6 +17,7 @@ public record AuthProperties(
     @NotNull Duration sessionAbsoluteTtl,
     @NotBlank String sessionCookieName,
     @NotBlank String csrfCookieName,
+    @NotBlank String otpHashPepper,
     @NotBlank String requestSourcePepper,
     boolean secureCookies,
     boolean developmentOtpEnabled) {
@@ -29,6 +30,7 @@ public record AuthProperties(
         Duration.ofHours(12),
         "AMRS_SESSION",
         "AMRS_CSRF",
+        "test-only-otp-pepper",
         "test-only-request-source-pepper",
         true,
         false);

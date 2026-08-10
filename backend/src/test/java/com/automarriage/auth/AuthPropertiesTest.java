@@ -21,6 +21,7 @@ class AuthPropertiesTest extends PostgresIntegrationTest {
     assertThat(properties.resendCooldown()).isEqualTo(Duration.ofSeconds(30));
     assertThat(properties.sessionIdleTtl()).isEqualTo(Duration.ofMinutes(30));
     assertThat(properties.sessionAbsoluteTtl()).isEqualTo(Duration.ofHours(12));
+    assertThat(properties.otpHashPepper()).isEqualTo("test-only-otp-pepper");
     assertThat(properties.requestSourcePepper()).isEqualTo("test-only-request-source-pepper");
   }
 
@@ -33,6 +34,7 @@ class AuthPropertiesTest extends PostgresIntegrationTest {
     assertThat(configuredProperties.sessionAbsoluteTtl()).isEqualTo(Duration.ofHours(12));
     assertThat(configuredProperties.sessionCookieName()).isEqualTo("AMRS_SESSION");
     assertThat(configuredProperties.csrfCookieName()).isEqualTo("AMRS_CSRF");
+    assertThat(configuredProperties.otpHashPepper()).isEqualTo("test-only-otp-pepper");
     assertThat(configuredProperties.requestSourcePepper()).isEqualTo("test-only-request-source-pepper");
     assertThat(configuredProperties.secureCookies()).isFalse();
     assertThat(configuredProperties.developmentOtpEnabled()).isTrue();

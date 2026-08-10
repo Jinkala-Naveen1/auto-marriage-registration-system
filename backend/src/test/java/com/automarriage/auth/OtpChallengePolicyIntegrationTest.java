@@ -86,6 +86,36 @@ class OtpChallengePolicyIntegrationTest extends PostgresIntegrationTest {
   }
 
   @Test
+  void concurrentRequestsFromOneSourceRespectTheSharedSourceRatePolicy() throws Exception {
+    var provider = new CountingOtpProvider(hasher);
+    var guardedRepository = new BarrierChallengeRepository(repository, 6);
+    try (ExecutorService executor = Executors.newFixedThreadPool(6)) {
+      var requests = List.<Callable<String>>of(
+          () -> issueCode(service(provider, guardedRepository), "9876543220", "shared-source"),
+          () -> issueCode(service(provider, guardedRepository), "9876543221", "shared-source"),
+          () -> issueCode(service(provider, guardedRepository), "9876543222", "shared-source"),
+          () -> issueCode(service(provider, guardedRepository), "9876543223", "shared-source"),
+          () -> issueCode(service(provider, guardedRepository), "9876543224", "shared-source"),
+          () -> issueCode(service(provider, guardedRepository), "9876543225", "shared-source"));
+
+      var results = executor.invokeAll(requests).stream().map(result -> {
+        try {
+          return result.get();
+        } catch (Exception exception) {
+          throw new AssertionError(exception);
+        }
+      }).toList();
+
+      assertThat(results).containsExactlyInAnyOrder(
+          "ISSUED", "ISSUED", "ISSUED", "ISSUED", "ISSUED", "AUTH_RATE_LIMITED");
+      assertThat(jdbc.queryForObject(
+          "select count(*) from otp_challenges where request_source_key = ?",
+          Integer.class, source("shared-source").value())).isEqualTo(5);
+      assertThat(provider.sentChallengeCount()).isEqualTo(5);
+    }
+  }
+
+  @Test
   void concurrentInvalidAttemptsAllCountUntilTheChallengeLocks() throws Exception {
     var service = service(new BarrierInvalidOtpProvider(hasher, 5));
     var challenge = service.issue("9876543218", ClientType.WEB, source("source-invalid-concurrent"));
@@ -169,13 +199,14 @@ class OtpChallengePolicyIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Override
-    public Delivery send(String mobileNumber, UUID challengeRef) {
+    public Delivery send(String mobileNumber, UUID challengeRef, OtpVerifier verifier) {
       sentChallengeCount.incrementAndGet();
-      return new Delivery("barrier-" + challengeRef);
+      return new Delivery(
+          ProviderReference.fromProvider("barrier-" + challengeRef), verifier.hash("123456"));
     }
 
     @Override
-    public boolean verify(String mobileNumber, UUID challengeRef, String providerReference, String suppliedOtp) {
+    public boolean verify(String mobileNumber, UUID challengeRef, ProviderReference providerReference, String suppliedOtp) {
       return "123456".equals(suppliedOtp);
     }
 
@@ -194,12 +225,13 @@ class OtpChallengePolicyIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Override
-    public Delivery send(String mobileNumber, UUID challengeRef) {
-      return new Delivery("invalid-" + challengeRef);
+    public Delivery send(String mobileNumber, UUID challengeRef, OtpVerifier verifier) {
+      return new Delivery(
+          ProviderReference.fromProvider("invalid-" + challengeRef), verifier.hash("123456"));
     }
 
     @Override
-    public boolean verify(String mobileNumber, UUID challengeRef, String providerReference, String suppliedOtp) {
+    public boolean verify(String mobileNumber, UUID challengeRef, ProviderReference providerReference, String suppliedOtp) {
       try {
         verificationBarrier.await();
       } catch (Exception exception) {

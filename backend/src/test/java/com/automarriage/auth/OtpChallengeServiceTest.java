@@ -8,6 +8,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -65,6 +66,18 @@ class OtpChallengeServiceTest {
   }
 
   @Test
+  void requestSourceKeyCanOnlyBeConstructedThroughItsTrustedFactory() {
+    assertThat(RequestSourceKey.class.getDeclaredConstructors())
+        .allMatch(constructor -> Modifier.isPrivate(constructor.getModifiers()));
+  }
+
+  @Test
+  void providerReferenceRejectsRawOtpValues() {
+    assertThatThrownBy(() -> ProviderReference.fromProvider("123456"))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
   void fifthInvalidAttemptLocksChallenge() {
     var challenge = service.issue("9876543211", ClientType.MOBILE, source("source-b"));
 
@@ -114,8 +127,9 @@ class OtpChallengeServiceTest {
     var hasher = new CredentialHasher();
     var challengeRef = UUID.randomUUID();
 
-    assertThat(new DevelopmentOtpProvider().send("9876543210", challengeRef).providerReference())
-        .isNotBlank();
+    assertThat(new DevelopmentOtpProvider().send(
+        "9876543210", challengeRef, otp -> hasher.hash("server-pepper:" + challengeRef + ":" + otp))
+        .otpHash()).matches("[0-9a-f]{64}").doesNotContain("123456");
   }
 
   @Test
@@ -222,16 +236,14 @@ class OtpChallengeServiceTest {
 
   private static final class TestOtpProvider implements OtpProvider {
     private final List<String> sentMobileNumbers = new ArrayList<>();
-    private final CredentialHasher hasher = new CredentialHasher();
-
     @Override
-    public Delivery send(String mobileNumber, UUID challengeRef) {
+    public Delivery send(String mobileNumber, UUID challengeRef, OtpVerifier verifier) {
       sentMobileNumbers.add(mobileNumber);
-      return new Delivery("provider-" + challengeRef);
+      return new Delivery(ProviderReference.fromProvider("provider-" + challengeRef), verifier.hash("123456"));
     }
 
     @Override
-    public boolean verify(String mobileNumber, UUID challengeRef, String providerReference, String suppliedOtp) {
+    public boolean verify(String mobileNumber, UUID challengeRef, ProviderReference providerReference, String suppliedOtp) {
       return "123456".equals(suppliedOtp);
     }
 
@@ -241,27 +253,25 @@ class OtpChallengeServiceTest {
   }
 
   private static final class ReplacementOtpProvider implements OtpProvider {
-    private final CredentialHasher hasher = new CredentialHasher();
-
     @Override
-    public Delivery send(String mobileNumber, UUID challengeRef) {
-      return new Delivery("replacement-" + challengeRef);
+    public Delivery send(String mobileNumber, UUID challengeRef, OtpVerifier verifier) {
+      return new Delivery(ProviderReference.fromProvider("replacement-" + challengeRef), verifier.hash("654321"));
     }
 
     @Override
-    public boolean verify(String mobileNumber, UUID challengeRef, String providerReference, String suppliedOtp) {
+    public boolean verify(String mobileNumber, UUID challengeRef, ProviderReference providerReference, String suppliedOtp) {
       return "654321".equals(suppliedOtp);
     }
   }
 
   private static final class OpaqueExternalProvider implements OtpProvider {
     @Override
-    public Delivery send(String mobileNumber, UUID challengeRef) {
-      return new Delivery("external-" + challengeRef);
+    public Delivery send(String mobileNumber, UUID challengeRef, OtpVerifier verifier) {
+      return new Delivery(ProviderReference.fromProvider("external-" + challengeRef), verifier.hash("654321"));
     }
 
     @Override
-    public boolean verify(String mobileNumber, UUID challengeRef, String providerReference, String suppliedOtp) {
+    public boolean verify(String mobileNumber, UUID challengeRef, ProviderReference providerReference, String suppliedOtp) {
       return "654321".equals(suppliedOtp);
     }
   }

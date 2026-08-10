@@ -31,12 +31,12 @@ class OtpProviderConfigurationTest extends PostgresIntegrationTest {
 
   static final class ExternalOtpProvider implements OtpProvider {
     @Override
-    public Delivery send(String mobileNumber, UUID challengeRef) {
-      return new Delivery("external");
+    public Delivery send(String mobileNumber, UUID challengeRef, OtpVerifier verifier) {
+      return new Delivery(ProviderReference.fromProvider("external"), verifier.hash("654321"));
     }
 
     @Override
-    public boolean verify(String mobileNumber, UUID challengeRef, String providerReference, String suppliedOtp) {
+    public boolean verify(String mobileNumber, UUID challengeRef, ProviderReference providerReference, String suppliedOtp) {
       return true;
     }
   }

@@ -59,8 +59,9 @@ public class OtpChallengeService {
     ensureVerifiable(challenge, now);
 
     boolean providerVerified = provider.verify(
-        challenge.mobileNumber(), challengeRef, challenge.providerReference(), suppliedOtp);
-    boolean hashVerified = hasher.matches(challenge.providerReference(), challenge.otpHash());
+        challenge.mobileNumber(), challengeRef,
+        ProviderReference.rehydrate(challenge.providerReference()), suppliedOtp);
+    boolean hashVerified = hasher.matches(otpHashValue(challengeRef, suppliedOtp), challenge.otpHash());
     if (!providerVerified || !hashVerified) {
       try {
         var failed = repository.recordFailureAtomically(challenge.id(), properties.maximumAttempts(), now);
@@ -129,14 +130,15 @@ public class OtpChallengeService {
       String requestSourceKey,
       ClientType clientType,
       Instant now) {
-    var delivery = provider.send(mobileNumber, challengeRef);
+    var delivery = provider.send(
+        mobileNumber, challengeRef, otp -> hasher.hash(otpHashValue(challengeRef, otp)));
     return new OtpChallenge(
         challengeRef,
         mobileNumber,
         requestSourceKey,
         clientType,
-        hasher.hash(validProviderReference(delivery.providerReference())),
-        delivery.providerReference(),
+        validOtpHash(delivery.otpHash()),
+        delivery.providerReference().value(),
         PENDING,
         0,
         now,
@@ -146,11 +148,15 @@ public class OtpChallengeService {
         0L);
   }
 
-  private static String validProviderReference(String providerReference) {
-    if (providerReference == null || providerReference.isBlank()) {
-      throw new IllegalStateException("OTP provider did not return a provider reference");
+  private String otpHashValue(UUID challengeRef, String otp) {
+    return properties.otpHashPepper() + ":" + challengeRef + ":" + otp;
+  }
+
+  private static String validOtpHash(String otpHash) {
+    if (otpHash == null || !otpHash.matches("[0-9a-f]{64}")) {
+      throw new IllegalStateException("OTP provider did not return a valid OTP verifier");
     }
-    return providerReference;
+    return otpHash;
   }
 
   private static AuthenticationException invalidRequest() {

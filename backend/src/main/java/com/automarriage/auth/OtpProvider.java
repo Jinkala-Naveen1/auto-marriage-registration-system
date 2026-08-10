@@ -3,9 +3,13 @@ package com.automarriage.auth;
 import java.util.UUID;
 
 public interface OtpProvider {
-  Delivery send(String mobileNumber, UUID challengeRef);
+  Delivery send(String mobileNumber, UUID challengeRef, OtpVerifier verifier);
 
-  boolean verify(String mobileNumber, UUID challengeRef, String providerReference, String suppliedOtp);
+  boolean verify(
+      String mobileNumber, UUID challengeRef, ProviderReference providerReference, String suppliedOtp);
 
-  record Delivery(String providerReference) {}
+  record Delivery(ProviderReference providerReference, String otpHash) {}
+
+  @FunctionalInterface
+  interface OtpVerifier { String hash(String otp); }
 }

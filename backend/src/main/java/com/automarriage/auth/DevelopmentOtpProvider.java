@@ -11,13 +11,14 @@ import org.springframework.stereotype.Component;
 public final class DevelopmentOtpProvider implements OtpProvider {
   private static final String DEVELOPMENT_OTP = "123456";
   @Override
-  public Delivery send(String mobileNumber, UUID challengeRef) {
-    return new Delivery("development-" + challengeRef);
+  public Delivery send(String mobileNumber, UUID challengeRef, OtpVerifier verifier) {
+    return new Delivery(
+        ProviderReference.fromProvider("development-" + challengeRef), verifier.hash(DEVELOPMENT_OTP));
   }
 
   @Override
   public boolean verify(
-      String mobileNumber, UUID challengeRef, String providerReference, String suppliedOtp) {
+      String mobileNumber, UUID challengeRef, ProviderReference providerReference, String suppliedOtp) {
     return MessageDigest.isEqual(
         DEVELOPMENT_OTP.getBytes(StandardCharsets.UTF_8),
         suppliedOtp.getBytes(StandardCharsets.UTF_8));
