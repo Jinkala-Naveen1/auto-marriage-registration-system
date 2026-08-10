@@ -1,5 +1,12 @@
 app:
   storage-dir: ${java.io.tmpdir}/auto-marriage-test
   auth:
+    challenge-ttl: 5m
+    maximum-attempts: 5
+    resend-cooldown: 30s
+    session-idle-ttl: 30m
+    session-absolute-ttl: 12h
+    session-cookie-name: AMRS_SESSION
+    csrf-cookie-name: AMRS_CSRF
     secure-cookies: false
     development-otp-enabled: true

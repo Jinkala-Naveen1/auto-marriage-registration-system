@@ -2,10 +2,16 @@ package com.automarriage.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.automarriage.PostgresIntegrationTest;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
 
-class AuthPropertiesTest {
+@SpringBootTest
+class AuthPropertiesTest extends PostgresIntegrationTest {
+  @Autowired AuthProperties configuredProperties;
+
   @Test
   void defaultsMatchTheApprovedAuthenticationPolicy() {
     var properties = AuthProperties.defaults();
@@ -15,5 +21,18 @@ class AuthPropertiesTest {
     assertThat(properties.resendCooldown()).isEqualTo(Duration.ofSeconds(30));
     assertThat(properties.sessionIdleTtl()).isEqualTo(Duration.ofMinutes(30));
     assertThat(properties.sessionAbsoluteTtl()).isEqualTo(Duration.ofHours(12));
+  }
+
+  @Test
+  void testRuntimeBindsTheCompleteAuthenticationPolicyWithDevelopmentOverrides() {
+    assertThat(configuredProperties.challengeTtl()).isEqualTo(Duration.ofMinutes(5));
+    assertThat(configuredProperties.maximumAttempts()).isEqualTo(5);
+    assertThat(configuredProperties.resendCooldown()).isEqualTo(Duration.ofSeconds(30));
+    assertThat(configuredProperties.sessionIdleTtl()).isEqualTo(Duration.ofMinutes(30));
+    assertThat(configuredProperties.sessionAbsoluteTtl()).isEqualTo(Duration.ofHours(12));
+    assertThat(configuredProperties.sessionCookieName()).isEqualTo("AMRS_SESSION");
+    assertThat(configuredProperties.csrfCookieName()).isEqualTo("AMRS_CSRF");
+    assertThat(configuredProperties.secureCookies()).isFalse();
+    assertThat(configuredProperties.developmentOtpEnabled()).isTrue();
   }
 }
