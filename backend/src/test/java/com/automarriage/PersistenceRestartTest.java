@@ -42,7 +42,7 @@ class PersistenceRestartTest extends PostgresIntegrationTest {
       applicationId = created.id().toString();
       applicationNumber = created.applicationNumber();
       userId = (String) citizenLogin.get("userId");
-      store.submit(citizen, applicationId);
+      store.submit(citizen, applicationId, 0L, "restart-submit-key");
       var approved = store.decide(registrar, applicationId, "approve", null);
       history = approved.history();
       verificationCode = (String) store.certificate(citizen, applicationId).get("verificationCode");
@@ -52,12 +52,15 @@ class PersistenceRestartTest extends PostgresIntegrationTest {
       var store = second.getBean(Store.class);
       var login = store.login("9444444444", "123456");
       var citizen = store.user("Bearer " + login.get("token"));
+      var replay = store.submit(citizen, applicationId, 0L, "restart-submit-key");
       var reloaded = store.get(citizen, applicationId);
 
       assertThat(login).containsEntry("userId", userId);
       assertThat(reloaded.id().toString()).isEqualTo(applicationId);
       assertThat(reloaded.applicationNumber()).isEqualTo(applicationNumber);
       assertThat(reloaded.status()).isEqualTo("APPROVED");
+      assertThat(replay.status()).isEqualTo("SUBMITTED");
+      assertThat(replay.version()).isEqualTo(1L);
       assertThat(reloaded.history()).isEqualTo(history);
       assertThat(store.verify(verificationCode))
           .containsEntry("applicationId", applicationId)

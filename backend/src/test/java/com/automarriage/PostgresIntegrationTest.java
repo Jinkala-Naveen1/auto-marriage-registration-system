@@ -10,7 +10,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
 
-abstract class PostgresIntegrationTest {
+public abstract class PostgresIntegrationTest {
   static {
     System.setProperty("api.version", "1.41");
   }
