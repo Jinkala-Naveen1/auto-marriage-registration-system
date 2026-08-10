@@ -6,6 +6,7 @@ import java.util.UUID;
 public record OtpChallenge(
     UUID id,
     String mobileNumber,
+    String requestSourceKey,
     ClientType clientType,
     String otpHash,
     String providerReference,

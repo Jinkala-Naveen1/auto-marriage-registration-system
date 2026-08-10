@@ -12,7 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Repository
 public class JdbcOtpChallengeRepository implements OtpChallengeRepository {
-  private static final String SELECT = "select id, mobile_number, client_type, otp_hash, "
+  private static final String SELECT = "select id, mobile_number, request_source_key, client_type, otp_hash, "
       + "provider_reference, state, failed_attempts, created_at, expires_at, last_sent_at, "
       + "verified_at, version from otp_challenges ";
 
@@ -25,14 +25,34 @@ public class JdbcOtpChallengeRepository implements OtpChallengeRepository {
   @Override
   @Transactional
   public OtpChallenge create(OtpChallenge challenge) {
-    jdbc.update("insert into otp_challenges (id, mobile_number, client_type, otp_hash, "
+    jdbc.update("insert into otp_challenges (id, mobile_number, request_source_key, client_type, otp_hash, "
             + "provider_reference, state, failed_attempts, created_at, expires_at, last_sent_at, "
-            + "verified_at, version) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        challenge.id(), challenge.mobileNumber(), challenge.clientType().name(), challenge.otpHash(),
+            + "verified_at, version) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        challenge.id(), challenge.mobileNumber(), challenge.requestSourceKey(), challenge.clientType().name(),
+        challenge.otpHash(),
         challenge.providerReference(), challenge.state(), challenge.failedAttempts(),
         timestamp(challenge.createdAt()), timestamp(challenge.expiresAt()), timestamp(challenge.lastSentAt()),
         timestamp(challenge.verifiedAt()), challenge.version());
     return require(challenge.id());
+  }
+
+  @Override
+  @Transactional
+  public Optional<OtpChallenge> createIfAllowed(
+      String mobileNumber,
+      String requestSourceKey,
+      Instant cooldownExclusiveBoundary,
+      Instant rateLimitExclusiveBoundary,
+      int maximumChallenges,
+      java.util.function.Supplier<OtpChallenge> challengeFactory) {
+    lockScopes(mobileNumber, requestSourceKey);
+    if (countCreatedAfterMobile(mobileNumber, cooldownExclusiveBoundary) > 0
+        || countCreatedAfterMobile(mobileNumber, rateLimitExclusiveBoundary) >= maximumChallenges
+        || countCreatedAfterSource(requestSourceKey, rateLimitExclusiveBoundary)
+            >= maximumChallenges) {
+      return Optional.empty();
+    }
+    return Optional.of(create(challengeFactory.get()));
   }
 
   @Override
@@ -69,6 +89,25 @@ public class JdbcOtpChallengeRepository implements OtpChallengeRepository {
         + "and created_at >= ?", Long.class, mobileNumber, timestamp(since));
   }
 
+  private long countCreatedAfterMobile(String mobileNumber, Instant boundary) {
+    return jdbc.queryForObject("select count(*) from otp_challenges where mobile_number = ? "
+        + "and created_at > ?", Long.class, mobileNumber, timestamp(boundary));
+  }
+
+  private long countCreatedAfterSource(String requestSourceKey, Instant boundary) {
+    return jdbc.queryForObject("select count(*) from otp_challenges where request_source_key = ? "
+        + "and created_at > ?", Long.class, requestSourceKey, timestamp(boundary));
+  }
+
+  private void lockScopes(String mobileNumber, String requestSourceKey) {
+    var scopes = java.util.stream.Stream.of("mobile:" + mobileNumber, "source:" + requestSourceKey)
+        .sorted()
+        .toList();
+    for (String scope : scopes) {
+      jdbc.queryForObject("select pg_advisory_xact_lock(hashtext(?))", Object.class, scope);
+    }
+  }
+
   private OtpChallenge require(UUID id) {
     return find(id).orElseThrow(() -> new IllegalStateException("OTP challenge disappeared: " + id));
   }
@@ -78,6 +117,7 @@ public class JdbcOtpChallengeRepository implements OtpChallengeRepository {
     return new OtpChallenge(
         rs.getObject("id", UUID.class),
         rs.getString("mobile_number"),
+        rs.getString("request_source_key"),
         ClientType.valueOf(rs.getString("client_type")),
         rs.getString("otp_hash"),
         rs.getString("provider_reference"),

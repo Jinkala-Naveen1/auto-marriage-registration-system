@@ -96,6 +96,7 @@ class JdbcOtpChallengeRepositoryTest extends PostgresIntegrationTest {
     return new OtpChallenge(
         UUID.randomUUID(),
         mobileNumber,
+        "source-" + mobileNumber,
         clientType,
         "a".repeat(64),
         "provider-ref",

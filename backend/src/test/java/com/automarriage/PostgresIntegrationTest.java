@@ -64,7 +64,7 @@ class PostgresIntegrationTestSmokeTest extends PostgresIntegrationTest {
   }
 
   @Test
-  void flywayUpgradesOriginalV3SchemaWithTheExpiryCleanupMigration() {
+  void flywayUpgradesOriginalV3SchemaWithAuthenticationFollowUpMigrations() {
     String schema = "task2_original_v3_upgrade";
     jdbc.execute("drop schema if exists " + schema + " cascade");
     try {
@@ -72,8 +72,8 @@ class PostgresIntegrationTestSmokeTest extends PostgresIntegrationTest {
       assertThat(original.migrate().migrationsExecuted).isEqualTo(3);
 
       var current = flyway(schema, "classpath:db/migration");
-      assertThat(current.migrate().migrationsExecuted).isEqualTo(1);
-      assertThat(current.info().current().getVersion().getVersion()).isEqualTo("4");
+      assertThat(current.migrate().migrationsExecuted).isEqualTo(2);
+      assertThat(current.info().current().getVersion().getVersion()).isEqualTo("5");
     } finally {
       jdbc.execute("drop schema if exists " + schema + " cascade");
     }

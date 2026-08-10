@@ -21,6 +21,7 @@ app:
     session-absolute-ttl: 12h
     session-cookie-name: AMRS_SESSION
     csrf-cookie-name: AMRS_CSRF
+    otp-hash-pepper: ${OTP_HASH_PEPPER:}
     secure-cookies: true
     development-otp-enabled: false
 management:
