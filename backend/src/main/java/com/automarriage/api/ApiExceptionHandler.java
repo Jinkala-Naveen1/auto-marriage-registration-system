@@ -1,5 +1,6 @@
 package com.automarriage.api;
 
+import com.automarriage.auth.AuthenticationException;
 import com.automarriage.draft.DraftSchemaCompatibilityException;
 import com.automarriage.draft.DraftValidationException;
 import com.automarriage.lifecycle.InvalidLifecycleTransitionException;
@@ -17,6 +18,16 @@ import org.springframework.web.server.ResponseStatusException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
+  @ExceptionHandler(AuthenticationException.class)
+  ResponseEntity<ApiError> authentication(AuthenticationException exception) {
+    HttpStatus status = switch (exception.code()) {
+      case "CONFLICTING_AUTH_CREDENTIALS" -> HttpStatus.BAD_REQUEST;
+      case "AUTHENTICATION_REQUIRED", "SESSION_EXPIRED", "SESSION_REVOKED" -> HttpStatus.UNAUTHORIZED;
+      default -> HttpStatus.UNAUTHORIZED;
+    };
+    return ResponseEntity.status(status).body(new ApiError(exception.code(), exception.getMessage()));
+  }
+
   @ExceptionHandler(SubmissionNotReadyException.class)
   ResponseEntity<ApiError> submissionReadiness(SubmissionNotReadyException exception) {
     var errors = exception.violations().stream()

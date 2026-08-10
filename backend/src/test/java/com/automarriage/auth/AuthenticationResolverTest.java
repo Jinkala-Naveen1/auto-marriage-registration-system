@@ -76,6 +76,15 @@ class AuthenticationResolverTest {
 
     @Override
     public AuthenticatedPrincipal resolve(String credential) {
+      return resolveExpectedCredential(credential);
+    }
+
+    @Override
+    public AuthenticatedPrincipal authenticate(String credential) {
+      return resolveExpectedCredential(credential);
+    }
+
+    private AuthenticatedPrincipal resolveExpectedCredential(String credential) {
       if (!credential.equals(expectedCredential)) {
         throw new AssertionError("Resolver passed an unexpected credential");
       }

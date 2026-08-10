@@ -45,20 +45,17 @@ public class AuthenticationService {
 
   @Transactional
   public AuthenticatedPrincipal resolve(String sessionCredential) {
-    if (sessionCredential == null || sessionCredential.isBlank()) {
-      throw required();
-    }
     Instant now = clock.instant();
-    String credentialHash = hasher.hash(sessionCredential);
-    var session = sessions.findByCredentialHash(credentialHash).orElseThrow(
-        AuthenticationService::required);
-    if (!hasher.matches(sessionCredential, session.credentialHash())) {
-      throw required();
-    }
-    ensureActive(session, now);
-    var touched = touchOrReclassify(session, credentialHash, now);
-    var user = users.findById(touched.userId()).orElseThrow(AuthenticationService::required);
-    return principal(touched, user);
+    var authenticated = authenticateSession(sessionCredential, now);
+    var touched = touchOrReclassify(
+        authenticated.session(), authenticated.credentialHash(), now);
+    return principal(touched, authenticated.user());
+  }
+
+  @Transactional(readOnly = true)
+  public AuthenticatedPrincipal authenticate(String sessionCredential) {
+    var authenticated = authenticateSession(sessionCredential, clock.instant());
+    return principal(authenticated.session(), authenticated.user());
   }
 
   @Transactional
@@ -128,4 +125,21 @@ public class AuthenticationService {
   private static AuthenticationException revoked() {
     return new AuthenticationException("SESSION_REVOKED", "Session revoked");
   }
+
+  private AuthenticatedSession authenticateSession(String sessionCredential, Instant now) {
+    if (sessionCredential == null || sessionCredential.isBlank()) {
+      throw required();
+    }
+    String credentialHash = hasher.hash(sessionCredential);
+    var session = sessions.findByCredentialHash(credentialHash).orElseThrow(
+        AuthenticationService::required);
+    if (!hasher.matches(sessionCredential, session.credentialHash())) {
+      throw required();
+    }
+    ensureActive(session, now);
+    var user = users.findById(session.userId()).orElseThrow(AuthenticationService::required);
+    return new AuthenticatedSession(session, credentialHash, user);
+  }
+
+  private record AuthenticatedSession(AuthSession session, String credentialHash, UserRecord user) {}
 }

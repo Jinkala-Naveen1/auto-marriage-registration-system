@@ -13,6 +13,8 @@ import org.springframework.web.servlet.HandlerInterceptor;
 public class CsrfInterceptor implements HandlerInterceptor {
   private static final Set<String> SAFE_METHODS = Set.of("GET", "HEAD", "OPTIONS", "TRACE");
   private static final String CSRF_HEADER = "X-CSRF-Token";
+  private static final String CSRF_VALIDATED_COOKIE =
+      CsrfInterceptor.class.getName() + ".csrfValidatedCookie";
 
   private final AuthenticationResolver resolver;
   private final SessionRepository sessions;
@@ -41,22 +43,38 @@ public class CsrfInterceptor implements HandlerInterceptor {
     if (sessionCredential == null) {
       return true;
     }
-    resolver.resolve(request);
+    resolver.authenticateWithoutTouch(request);
     String csrfCookie = AuthenticationResolver.cookieCredential(request, properties.csrfCookieName());
     String csrfHeader = request.getHeader(CSRF_HEADER);
     boolean matchingDoubleSubmit = csrfCookie != null && csrfHeader != null
         && MessageDigest.isEqual(csrfCookie.getBytes(StandardCharsets.UTF_8),
             csrfHeader.getBytes(StandardCharsets.UTF_8));
-    boolean matchesStoredHash = matchingDoubleSubmit && sessions
-        .findByCredentialHash(hasher.hash(sessionCredential))
-        .map(AuthSession::csrfHash)
-        .filter(hash -> hasher.matches(csrfHeader, hash))
-        .isPresent();
+    var session = sessions.findByCredentialHash(hasher.hash(sessionCredential)).orElse(null);
+    boolean matchesStoredHash = matchingDoubleSubmit && session != null && session.csrfHash() != null
+        && hasher.matches(csrfHeader, session.csrfHash());
     if (matchesStoredHash) {
+      request.setAttribute(CSRF_VALIDATED_COOKIE, Boolean.TRUE);
       return true;
     }
     reject(response);
     return false;
+  }
+
+  @Override
+  public void afterCompletion(
+      HttpServletRequest request,
+      HttpServletResponse response,
+      Object handler,
+      Exception exception) {
+    if (!Boolean.TRUE.equals(request.getAttribute(CSRF_VALIDATED_COOKIE)) || exception != null
+        || response.getStatus() < 200 || response.getStatus() >= 400) {
+      return;
+    }
+    try {
+      resolver.resolve(request);
+    } catch (AuthenticationException ignored) {
+      // A concurrent logout or expiry after a successful handler must not replace its response.
+    }
   }
 
   private static void reject(HttpServletResponse response) throws java.io.IOException {

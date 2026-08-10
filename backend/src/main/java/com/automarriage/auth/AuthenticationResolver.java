@@ -16,6 +16,14 @@ public class AuthenticationResolver {
   }
 
   public AuthenticatedPrincipal resolve(HttpServletRequest request) {
+    return authentication.resolve(credential(request));
+  }
+
+  public AuthenticatedPrincipal authenticateWithoutTouch(HttpServletRequest request) {
+    return authentication.authenticate(credential(request));
+  }
+
+  private String credential(HttpServletRequest request) {
     String bearer = bearerCredential(request.getHeader(HttpHeaders.AUTHORIZATION));
     String cookie = cookieCredential(request, properties.sessionCookieName());
     if (bearer != null && cookie != null && !bearer.equals(cookie)) {
@@ -25,7 +33,7 @@ public class AuthenticationResolver {
     if (credential == null) {
       throw new AuthenticationException("AUTHENTICATION_REQUIRED", "Authentication required");
     }
-    return authentication.resolve(credential);
+    return credential;
   }
 
   static String bearerCredential(String authorization) {
