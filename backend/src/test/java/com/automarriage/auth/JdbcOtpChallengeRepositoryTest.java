@@ -81,6 +81,17 @@ class JdbcOtpChallengeRepositoryTest extends PostgresIntegrationTest {
     assertThat(repository.countCreatedSince("9876543214", NOW)).isEqualTo(1L);
   }
 
+  @Test
+  void expiredChallengeRejectsFailureAndConsumptionWithoutChangingState() {
+    var expired = repository.create(challenge("9876543216", ClientType.WEB, NOW.minusSeconds(301)));
+
+    assertThatThrownBy(() -> repository.recordFailure(
+        expired.id(), expired.version(), 5, NOW)).isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(() -> repository.consume(expired.id(), expired.version(), NOW))
+        .isInstanceOf(IllegalStateException.class);
+    assertThat(repository.find(expired.id())).contains(expired);
+  }
+
   private static OtpChallenge challenge(String mobileNumber, ClientType clientType, Instant createdAt) {
     return new OtpChallenge(
         UUID.randomUUID(),

@@ -42,4 +42,16 @@ class PostgresIntegrationTestSmokeTest extends PostgresIntegrationTest {
             + "'operation_idempotency','otp_challenges','auth_sessions')",
         Integer.class)).isEqualTo(7);
   }
+
+  @Test
+  void flywayCreatesAuthenticationExpiryCleanupIndexes() {
+    assertThat(jdbc.queryForList("select indexname from pg_indexes where schemaname = 'public' "
+            + "and indexname in ('otp_challenges_expires_at_idx', "
+            + "'auth_sessions_idle_expires_at_idx', 'auth_sessions_absolute_expires_at_idx')"))
+        .extracting(index -> (String) index.get("indexname"))
+        .containsExactlyInAnyOrder(
+            "otp_challenges_expires_at_idx",
+            "auth_sessions_idle_expires_at_idx",
+            "auth_sessions_absolute_expires_at_idx");
+  }
 }

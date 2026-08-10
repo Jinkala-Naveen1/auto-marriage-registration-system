@@ -63,6 +63,18 @@ class JdbcSessionRepositoryTest extends PostgresIntegrationTest {
         .isInstanceOf(IllegalStateException.class);
   }
 
+  @Test
+  void expiredSessionCannotBeTouchedOrHaveItsExpiryExtended() {
+    var user = users.findOrCreateCitizen("9876543223");
+    var expired = repository.create(new AuthSession(
+        UUID.randomUUID(), user.id(), ClientType.MOBILE, "f".repeat(64), null,
+        NOW.minusSeconds(600), NOW.minusSeconds(300), NOW.minusSeconds(1), NOW, null));
+
+    assertThatThrownBy(() -> repository.touch(
+        expired.id(), NOW, NOW.plusSeconds(300))).isInstanceOf(IllegalStateException.class);
+    assertThat(repository.findByCredentialHash(expired.credentialHash())).contains(expired);
+  }
+
   private static AuthSession session(
       UUID userId, ClientType clientType, String credentialHash, String csrfHash) {
     return new AuthSession(
