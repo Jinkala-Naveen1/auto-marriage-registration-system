@@ -78,6 +78,14 @@ class MobileAuthenticationApiTest extends PostgresIntegrationTest {
         .andExpect(jsonPath("$.code").value("INVALID_AUTH_REQUEST"));
   }
 
+  @Test
+  void malformedCanonicalVerificationPathUsesTheStableAuthenticationErrorCode() throws Exception {
+    mockMvc.perform(post("/api/auth/otp-challenges/not-a-uuid/verify")
+            .contentType(APPLICATION_JSON).content("{\"otp\":\"123456\"}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_AUTH_REQUEST"));
+  }
+
   private String issue(String mobileNumber) throws Exception {
     String response = mockMvc.perform(post("/api/auth/otp-challenges")
             .contentType(APPLICATION_JSON)
