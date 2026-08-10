@@ -12,6 +12,17 @@ spring:
     password: ${DB_PASSWORD:}
   flyway:
     enabled: true
+app:
+  auth:
+    challenge-ttl: 5m
+    maximum-attempts: 5
+    resend-cooldown: 30s
+    session-idle-ttl: 30m
+    session-absolute-ttl: 12h
+    session-cookie-name: AMRS_SESSION
+    csrf-cookie-name: AMRS_CSRF
+    secure-cookies: true
+    development-otp-enabled: false
 management:
   endpoints:
     web:

@@ -1,2 +1,5 @@
 app:
   storage-dir: ${java.io.tmpdir}/auto-marriage-test
+  auth:
+    secure-cookies: false
+    development-otp-enabled: true

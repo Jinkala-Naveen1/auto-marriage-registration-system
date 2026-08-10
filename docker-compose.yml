@@ -18,6 +18,8 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/auto_marriage
       DB_USER: auto_marriage
       DB_PASSWORD: local_development_only
+      APP_AUTH_SECURE_COOKIES: "false"
+      APP_AUTH_DEVELOPMENT_OTP_ENABLED: "true"
     ports:
       - "8080:8080"
     depends_on:
