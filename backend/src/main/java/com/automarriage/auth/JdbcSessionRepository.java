@@ -42,14 +42,13 @@ public class JdbcSessionRepository implements SessionRepository {
 
   @Override
   @Transactional
-  public AuthSession touch(UUID id, Instant lastUsedAt, Instant idleExpiresAt) {
+  public Optional<AuthSession> touch(UUID id, Instant lastUsedAt, Instant idleExpiresAt) {
     int updated = jdbc.update("update auth_sessions set last_used_at = ?, idle_expires_at = ? "
             + "where id = ? and revoked_at is null and last_used_at <= ? and idle_expires_at > ? "
             + "and absolute_expires_at > ? and ? <= absolute_expires_at",
         timestamp(lastUsedAt), timestamp(idleExpiresAt), id, timestamp(lastUsedAt),
         timestamp(lastUsedAt), timestamp(lastUsedAt), timestamp(idleExpiresAt));
-    requireUpdated(updated);
-    return require(id);
+    return updated == 1 ? Optional.of(require(id)) : Optional.empty();
   }
 
   @Override
@@ -86,7 +85,4 @@ public class JdbcSessionRepository implements SessionRepository {
     return instant == null ? null : Timestamp.from(instant);
   }
 
-  private static void requireUpdated(int updated) {
-    if (updated != 1) throw new IllegalStateException("Authentication session cannot be touched");
-  }
 }

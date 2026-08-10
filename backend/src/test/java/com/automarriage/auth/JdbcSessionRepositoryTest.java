@@ -1,7 +1,6 @@
 package com.automarriage.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.automarriage.PostgresIntegrationTest;
 import com.automarriage.persistence.JdbcUserRepository;
@@ -42,13 +41,12 @@ class JdbcSessionRepositoryTest extends PostgresIntegrationTest {
     var lastUsed = NOW.plusSeconds(60);
     var idleExpiry = NOW.plusSeconds(300);
 
-    var touched = repository.touch(created.id(), lastUsed, idleExpiry);
+    var touched = repository.touch(created.id(), lastUsed, idleExpiry).orElseThrow();
 
     assertThat(touched.lastUsedAt()).isEqualTo(lastUsed);
     assertThat(touched.idleExpiresAt()).isEqualTo(idleExpiry);
-    assertThatThrownBy(() -> repository.touch(
-        created.id(), NOW.plusSeconds(61), created.absoluteExpiresAt().plusSeconds(1)))
-        .isInstanceOf(IllegalStateException.class);
+    assertThat(repository.touch(
+        created.id(), NOW.plusSeconds(61), created.absoluteExpiresAt().plusSeconds(1))).isEmpty();
   }
 
   @Test
@@ -58,9 +56,8 @@ class JdbcSessionRepositoryTest extends PostgresIntegrationTest {
 
     assertThat(repository.revoke(created.id(), NOW.plusSeconds(1))).isTrue();
     assertThat(repository.revoke(created.id(), NOW.plusSeconds(2))).isFalse();
-    assertThatThrownBy(() -> repository.touch(
-        created.id(), NOW.plusSeconds(3), NOW.plusSeconds(300)))
-        .isInstanceOf(IllegalStateException.class);
+    assertThat(repository.touch(
+        created.id(), NOW.plusSeconds(3), NOW.plusSeconds(300))).isEmpty();
   }
 
   @Test
@@ -70,8 +67,8 @@ class JdbcSessionRepositoryTest extends PostgresIntegrationTest {
         UUID.randomUUID(), user.id(), ClientType.MOBILE, "f".repeat(64), null,
         NOW.minusSeconds(600), NOW.minusSeconds(300), NOW.minusSeconds(1), NOW.plusSeconds(600), null));
 
-    assertThatThrownBy(() -> repository.touch(
-        expired.id(), NOW, NOW.plusSeconds(300))).isInstanceOf(IllegalStateException.class);
+    assertThat(repository.touch(
+        expired.id(), NOW, NOW.plusSeconds(300))).isEmpty();
     assertThat(repository.findByCredentialHash(expired.credentialHash())).contains(expired);
   }
 
@@ -82,8 +79,8 @@ class JdbcSessionRepositoryTest extends PostgresIntegrationTest {
         UUID.randomUUID(), user.id(), ClientType.MOBILE, "g".repeat(64), null,
         NOW.minusSeconds(600), NOW.minusSeconds(300), NOW.plusSeconds(300), NOW.minusSeconds(1), null));
 
-    assertThatThrownBy(() -> repository.touch(
-        expired.id(), NOW, NOW.plusSeconds(300))).isInstanceOf(IllegalStateException.class);
+    assertThat(repository.touch(
+        expired.id(), NOW, NOW.plusSeconds(300))).isEmpty();
     assertThat(repository.findByCredentialHash(expired.credentialHash())).contains(expired);
   }
 

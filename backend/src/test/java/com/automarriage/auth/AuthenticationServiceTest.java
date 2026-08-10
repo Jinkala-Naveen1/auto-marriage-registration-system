@@ -36,6 +36,7 @@ class AuthenticationServiceTest extends PostgresIntegrationTest {
   @Autowired com.automarriage.persistence.UserRepository users;
   @Autowired CredentialHasher hasher;
   @Autowired AuthProperties properties;
+  @Autowired PausingSessionRepository racedSessions;
 
   @BeforeEach
   void clearAuthenticationData() {
@@ -58,6 +59,24 @@ class AuthenticationServiceTest extends PostgresIntegrationTest {
     assertThat(mobile.clientType()).isEqualTo(ClientType.MOBILE);
     assertThat(mobile.sessionCredential()).isNotBlank();
     assertThat(mobile.csrfCredential()).isNull();
+    assertThat(jdbc.queryForObject("select credential_hash from auth_sessions where id = ?",
+        String.class, web.principal().sessionId()))
+        .matches("[0-9a-f]{64}").doesNotContain(web.sessionCredential());
+    assertThat(jdbc.queryForObject("select csrf_hash from auth_sessions where id = ?",
+        String.class, web.principal().sessionId()))
+        .matches("[0-9a-f]{64}").doesNotContain(web.csrfCredential());
+    assertThat(jdbc.queryForObject("select credential_hash from auth_sessions where id = ?",
+        String.class, mobile.principal().sessionId()))
+        .matches("[0-9a-f]{64}").doesNotContain(mobile.sessionCredential());
+    assertThat(jdbc.queryForObject("select csrf_hash from auth_sessions where id = ?",
+        String.class, mobile.principal().sessionId())).isNull();
+
+    var resolvedMobile = service.resolve(mobile.sessionCredential());
+    assertThat(resolvedMobile.userId()).isEqualTo(mobile.principal().userId());
+    assertThat(resolvedMobile.mobileNumber()).isEqualTo("9876543211");
+    assertThat(resolvedMobile.role()).isEqualTo("CITIZEN");
+    assertThat(resolvedMobile.sessionId()).isEqualTo(mobile.principal().sessionId());
+    assertThat(resolvedMobile.clientType()).isEqualTo(ClientType.MOBILE);
   }
 
   @Test
@@ -113,19 +132,20 @@ class AuthenticationServiceTest extends PostgresIntegrationTest {
   }
 
   @Test
-  void resolutionReclassifiesALogoutThatOccursBeforeItsSessionTouch() throws Exception {
+  void proxiedResolutionReclassifiesALogoutThatOccursBeforeItsSessionTouch() throws Exception {
     var issued = issueMobile("9876543218", "resolve-logout-race");
     var principal = service.resolve(issued.sessionCredential());
-    var racedSessions = new PausingSessionRepository(sessions);
-    var resolvingService = new AuthenticationService(
-        challenges, users, racedSessions, hasher, properties, clock);
-    var outcome = new AtomicReference<String>();
+    assertThat(org.springframework.aop.support.AopUtils.isAopProxy(service)).isTrue();
+    Object target = org.springframework.test.util.AopTestUtils.getTargetObject(service);
+    assertThat(org.springframework.test.util.ReflectionTestUtils.getField(target, "sessions"))
+        .isSameAs(racedSessions);
+    racedSessions.pauseNextCredentialLookup();
+    var outcome = new AtomicReference<Throwable>();
     var resolver = new Thread(() -> {
       try {
-        resolvingService.resolve(issued.sessionCredential());
-        outcome.set("RESOLVED");
-      } catch (AuthenticationException exception) {
-        outcome.set(exception.code());
+        service.resolve(issued.sessionCredential());
+      } catch (Throwable exception) {
+        outcome.set(exception);
       }
     });
 
@@ -136,7 +156,19 @@ class AuthenticationServiceTest extends PostgresIntegrationTest {
     resolver.join(TimeUnit.SECONDS.toMillis(5));
 
     assertThat(resolver.isAlive()).isFalse();
-    assertThat(outcome).hasValue("SESSION_REVOKED");
+    assertThat(outcome.get()).isInstanceOfSatisfying(AuthenticationException.class,
+        error -> assertThat(error.code()).isEqualTo("SESSION_REVOKED"));
+  }
+
+  @Test
+  void rejectsACredentialThatDoesNotMatchTheSessionReturnedByAnIndexedLookup() {
+    var issued = issueMobile("9876543219", "candidate-mismatch");
+    var storedSession = sessions.findByCredentialHash(hasher.hash(issued.sessionCredential())).orElseThrow();
+    var candidateService = new AuthenticationService(
+        challenges, users, new CandidateSessionRepository(sessions, storedSession), hasher, properties, clock);
+
+    assertAuthenticationError(
+        () -> candidateService.resolve("different-but-indexed-candidate"), "AUTHENTICATION_REQUIRED");
   }
 
   private SessionCredentials issueMobile(String mobileNumber, String source) {
@@ -165,6 +197,12 @@ class AuthenticationServiceTest extends PostgresIntegrationTest {
     @Primary
     MutableClock mutableClock() {
       return new MutableClock(NOW);
+    }
+
+    @Bean
+    @Primary
+    PausingSessionRepository pausingSessionRepository(JdbcSessionRepository delegate) {
+      return new PausingSessionRepository(delegate);
     }
   }
 
@@ -201,8 +239,8 @@ class AuthenticationServiceTest extends PostgresIntegrationTest {
 
   private static final class PausingSessionRepository implements SessionRepository {
     private final SessionRepository delegate;
-    private final CountDownLatch credentialLookup = new CountDownLatch(1);
-    private final CountDownLatch releaseLookup = new CountDownLatch(1);
+    private volatile CountDownLatch credentialLookup;
+    private volatile CountDownLatch releaseLookup;
 
     private PausingSessionRepository(SessionRepository delegate) {
       this.delegate = delegate;
@@ -216,9 +254,14 @@ class AuthenticationServiceTest extends PostgresIntegrationTest {
     @Override
     public Optional<AuthSession> findByCredentialHash(String credentialHash) {
       var session = delegate.findByCredentialHash(credentialHash);
-      credentialLookup.countDown();
+      var lookup = credentialLookup;
+      var release = releaseLookup;
+      if (lookup == null || release == null) {
+        return session;
+      }
+      lookup.countDown();
       try {
-        if (!releaseLookup.await(5, TimeUnit.SECONDS)) {
+        if (!release.await(5, TimeUnit.SECONDS)) {
           throw new IllegalStateException("Timed out waiting to continue session resolution");
         }
       } catch (InterruptedException exception) {
@@ -229,7 +272,7 @@ class AuthenticationServiceTest extends PostgresIntegrationTest {
     }
 
     @Override
-    public AuthSession touch(UUID id, Instant lastUsedAt, Instant idleExpiresAt) {
+    public Optional<AuthSession> touch(UUID id, Instant lastUsedAt, Instant idleExpiresAt) {
       return delegate.touch(id, lastUsedAt, idleExpiresAt);
     }
 
@@ -242,8 +285,43 @@ class AuthenticationServiceTest extends PostgresIntegrationTest {
       return credentialLookup.await(5, TimeUnit.SECONDS);
     }
 
+    private void pauseNextCredentialLookup() {
+      credentialLookup = new CountDownLatch(1);
+      releaseLookup = new CountDownLatch(1);
+    }
+
     private void releaseCredentialLookup() {
       releaseLookup.countDown();
+    }
+  }
+
+  private static final class CandidateSessionRepository implements SessionRepository {
+    private final SessionRepository delegate;
+    private final AuthSession candidate;
+
+    private CandidateSessionRepository(SessionRepository delegate, AuthSession candidate) {
+      this.delegate = delegate;
+      this.candidate = candidate;
+    }
+
+    @Override
+    public AuthSession create(AuthSession session) {
+      return delegate.create(session);
+    }
+
+    @Override
+    public Optional<AuthSession> findByCredentialHash(String credentialHash) {
+      return Optional.of(candidate);
+    }
+
+    @Override
+    public Optional<AuthSession> touch(UUID id, Instant lastUsedAt, Instant idleExpiresAt) {
+      return delegate.touch(id, lastUsedAt, idleExpiresAt);
+    }
+
+    @Override
+    public boolean revoke(UUID id, Instant revokedAt) {
+      return delegate.revoke(id, revokedAt);
     }
   }
 }

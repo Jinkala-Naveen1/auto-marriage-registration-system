@@ -9,7 +9,7 @@ public interface SessionRepository {
 
   Optional<AuthSession> findByCredentialHash(String credentialHash);
 
-  AuthSession touch(UUID id, Instant lastUsedAt, Instant idleExpiresAt);
+  Optional<AuthSession> touch(UUID id, Instant lastUsedAt, Instant idleExpiresAt);
 
   boolean revoke(UUID id, Instant revokedAt);
 }
