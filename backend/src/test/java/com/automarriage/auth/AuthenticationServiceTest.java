@@ -8,6 +8,10 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,6 +32,10 @@ class AuthenticationServiceTest extends PostgresIntegrationTest {
   @Autowired OtpChallengeService challenges;
   @Autowired MutableClock clock;
   @Autowired JdbcTemplate jdbc;
+  @Autowired SessionRepository sessions;
+  @Autowired com.automarriage.persistence.UserRepository users;
+  @Autowired CredentialHasher hasher;
+  @Autowired AuthProperties properties;
 
   @BeforeEach
   void clearAuthenticationData() {
@@ -63,6 +71,8 @@ class AuthenticationServiceTest extends PostgresIntegrationTest {
     assertThat(principal.userId()).isEqualTo(issued.principal().userId());
     assertThat(jdbc.queryForObject("select idle_expires_at from auth_sessions where id = ?",
         Instant.class, principal.sessionId())).isEqualTo(NOW.plus(Duration.ofMinutes(59)));
+    assertThat(jdbc.queryForObject("select last_used_at from auth_sessions where id = ?",
+        Instant.class, principal.sessionId())).isEqualTo(NOW.plus(Duration.ofMinutes(29)));
 
     for (int access = 0; access < 23; access++) {
       clock.advance(Duration.ofMinutes(29));
@@ -100,6 +110,33 @@ class AuthenticationServiceTest extends PostgresIntegrationTest {
     service.logout(principal.sessionId());
 
     assertAuthenticationError(() -> service.resolve(issued.sessionCredential()), "SESSION_REVOKED");
+  }
+
+  @Test
+  void resolutionReclassifiesALogoutThatOccursBeforeItsSessionTouch() throws Exception {
+    var issued = issueMobile("9876543218", "resolve-logout-race");
+    var principal = service.resolve(issued.sessionCredential());
+    var racedSessions = new PausingSessionRepository(sessions);
+    var resolvingService = new AuthenticationService(
+        challenges, users, racedSessions, hasher, properties, clock);
+    var outcome = new AtomicReference<String>();
+    var resolver = new Thread(() -> {
+      try {
+        resolvingService.resolve(issued.sessionCredential());
+        outcome.set("RESOLVED");
+      } catch (AuthenticationException exception) {
+        outcome.set(exception.code());
+      }
+    });
+
+    resolver.start();
+    assertThat(racedSessions.awaitCredentialLookup()).isTrue();
+    service.logout(principal.sessionId());
+    racedSessions.releaseCredentialLookup();
+    resolver.join(TimeUnit.SECONDS.toMillis(5));
+
+    assertThat(resolver.isAlive()).isFalse();
+    assertThat(outcome).hasValue("SESSION_REVOKED");
   }
 
   private SessionCredentials issueMobile(String mobileNumber, String source) {
@@ -159,6 +196,54 @@ class AuthenticationServiceTest extends PostgresIntegrationTest {
     @Override
     public Instant instant() {
       return current.get();
+    }
+  }
+
+  private static final class PausingSessionRepository implements SessionRepository {
+    private final SessionRepository delegate;
+    private final CountDownLatch credentialLookup = new CountDownLatch(1);
+    private final CountDownLatch releaseLookup = new CountDownLatch(1);
+
+    private PausingSessionRepository(SessionRepository delegate) {
+      this.delegate = delegate;
+    }
+
+    @Override
+    public AuthSession create(AuthSession session) {
+      return delegate.create(session);
+    }
+
+    @Override
+    public Optional<AuthSession> findByCredentialHash(String credentialHash) {
+      var session = delegate.findByCredentialHash(credentialHash);
+      credentialLookup.countDown();
+      try {
+        if (!releaseLookup.await(5, TimeUnit.SECONDS)) {
+          throw new IllegalStateException("Timed out waiting to continue session resolution");
+        }
+      } catch (InterruptedException exception) {
+        Thread.currentThread().interrupt();
+        throw new IllegalStateException(exception);
+      }
+      return session;
+    }
+
+    @Override
+    public AuthSession touch(UUID id, Instant lastUsedAt, Instant idleExpiresAt) {
+      return delegate.touch(id, lastUsedAt, idleExpiresAt);
+    }
+
+    @Override
+    public boolean revoke(UUID id, Instant revokedAt) {
+      return delegate.revoke(id, revokedAt);
+    }
+
+    private boolean awaitCredentialLookup() throws InterruptedException {
+      return credentialLookup.await(5, TimeUnit.SECONDS);
+    }
+
+    private void releaseCredentialLookup() {
+      releaseLookup.countDown();
     }
   }
 }

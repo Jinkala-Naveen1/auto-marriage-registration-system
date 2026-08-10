@@ -49,10 +49,11 @@ public class AuthenticationService {
       throw required();
     }
     Instant now = clock.instant();
-    var session = sessions.findByCredentialHash(hasher.hash(sessionCredential)).orElseThrow(
+    String credentialHash = hasher.hash(sessionCredential);
+    var session = sessions.findByCredentialHash(credentialHash).orElseThrow(
         AuthenticationService::required);
     ensureActive(session, now);
-    var touched = sessions.touch(session.id(), now, nextIdleExpiry(now, session.absoluteExpiresAt()));
+    var touched = touchOrReclassify(session, credentialHash, now);
     var user = users.findById(touched.userId()).orElseThrow(AuthenticationService::required);
     return principal(touched, user);
   }
@@ -85,6 +86,17 @@ public class AuthenticationService {
   private Instant nextIdleExpiry(Instant now, Instant absoluteExpiry) {
     Instant proposed = now.plus(properties.sessionIdleTtl());
     return proposed.isAfter(absoluteExpiry) ? absoluteExpiry : proposed;
+  }
+
+  private AuthSession touchOrReclassify(AuthSession session, String credentialHash, Instant now) {
+    try {
+      return sessions.touch(session.id(), now, nextIdleExpiry(now, session.absoluteExpiresAt()));
+    } catch (IllegalStateException exception) {
+      var current = sessions.findByCredentialHash(credentialHash).orElseThrow(
+          AuthenticationService::required);
+      ensureActive(current, now);
+      return current;
+    }
   }
 
   private static void ensureActive(AuthSession session, Instant now) {
