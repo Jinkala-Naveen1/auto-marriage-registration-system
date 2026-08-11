@@ -164,7 +164,7 @@ class JdbcEvidenceRepositoryTest extends PostgresIntegrationTest {
         .isInstanceOf(DataIntegrityViolationException.class);
     assertThatThrownBy(() -> jdbc.update("insert into application_documents "
             + "(id, application_id, evidence_type, original_filename, document_reference, status, version, created_at, updated_at) "
-            + "values (?, ?, 'GROOM_IDENTITY', 'groom.pdf', 'bad status', 'NOT_REVIEWED', 1, ?, ?)",
+            + "values (?, ?, 'GROOM_IDENTITY', 'groom.pdf', 'bad-status', 'NOT_REVIEWED', 1, ?, ?)",
         java.util.UUID.randomUUID(), applicationId, java.sql.Timestamp.from(NOW), java.sql.Timestamp.from(NOW)))
         .isInstanceOf(DataIntegrityViolationException.class);
     assertThatThrownBy(() -> jdbc.update("insert into application_documents "
