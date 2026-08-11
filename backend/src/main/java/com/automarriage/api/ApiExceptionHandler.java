@@ -3,6 +3,7 @@ package com.automarriage.api;
 import com.automarriage.auth.AuthenticationException;
 import com.automarriage.draft.DraftSchemaCompatibilityException;
 import com.automarriage.draft.DraftValidationException;
+import com.automarriage.evidence.EvidenceException;
 import com.automarriage.lifecycle.InvalidLifecycleTransitionException;
 import com.automarriage.persistence.StaleApplicationVersionException;
 import com.automarriage.submission.IdempotencyKeyReusedException;
@@ -64,6 +65,15 @@ public class ApiExceptionHandler {
   ResponseEntity<ApiError> staleVersion(StaleApplicationVersionException exception) {
     return ResponseEntity.status(HttpStatus.CONFLICT)
         .body(new ApiError("STALE_APPLICATION_VERSION", exception.getMessage()));
+  }
+
+  @ExceptionHandler(EvidenceException.class)
+  ResponseEntity<ApiError> evidence(EvidenceException exception) {
+    HttpStatus status = switch (exception.code()) {
+      case "STALE_EVIDENCE_VERSION", "APPLICATION_STATE_CONFLICT" -> HttpStatus.CONFLICT;
+      default -> HttpStatus.BAD_REQUEST;
+    };
+    return ResponseEntity.status(status).body(new ApiError(exception.code(), exception.getMessage()));
   }
 
   @ExceptionHandler(DraftValidationException.class)

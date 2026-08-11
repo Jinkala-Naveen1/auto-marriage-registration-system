@@ -1,0 +1,63 @@
+package com.automarriage.evidence;
+
+import com.automarriage.auth.AuthenticationResolver;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import jakarta.servlet.http.HttpServletRequest;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/applications/{applicationId}/evidence")
+public class EvidenceController {
+  private final EvidenceService service;
+  private final AuthenticationResolver authentication;
+
+  public EvidenceController(EvidenceService service, AuthenticationResolver authentication) {
+    this.service = service;
+    this.authentication = authentication;
+  }
+
+  @GetMapping
+  @SecurityRequirement(name = "bearerAuth")
+  @SecurityRequirement(name = "sessionCookie")
+  List<EvidenceResponse> list(HttpServletRequest request, @PathVariable UUID applicationId) {
+    return service.list(authentication.resolve(request), applicationId);
+  }
+
+  @PutMapping("/{type}")
+  @ResponseStatus(HttpStatus.OK)
+  @SecurityRequirement(name = "bearerAuth")
+  @SecurityRequirement(name = "sessionCookie")
+  @Parameter(name = "X-CSRF-Token", in = ParameterIn.HEADER,
+      description = "Required for cookie-authenticated requests; not required for bearer-only requests.")
+  @ApiResponses({
+      @ApiResponse(responseCode = "200", description = "Evidence metadata provided"),
+      @ApiResponse(responseCode = "400", description = "Invalid evidence metadata",
+          content = @Content(schema = @Schema(implementation = com.automarriage.api.ApiError.class))),
+      @ApiResponse(responseCode = "401", description = "Authentication required"),
+      @ApiResponse(responseCode = "403", description = "Citizen role and CSRF required"),
+      @ApiResponse(responseCode = "404", description = "Application not found"),
+      @ApiResponse(responseCode = "409", description = "Stale evidence version or application state conflict")
+  })
+  EvidenceResponse provide(
+      HttpServletRequest request,
+      @PathVariable UUID applicationId,
+      @PathVariable EvidenceType type,
+      @RequestBody ProvideEvidenceRequest body) {
+    return service.provide(authentication.resolve(request), applicationId, type, body);
+  }
+}
