@@ -81,8 +81,13 @@ resend cooldown. Sessions have a 30-minute sliding idle lifetime and a 12-hour a
 lifetime. Logout is idempotent and revocation takes effect immediately.
 
 The Compose configuration is explicitly local development: it enables the development OTP
-provider and insecure cookies only for that environment. Production defaults require secure
-cookies and reject the development provider. DEV-005 replaces process-local prototype tokens
+provider and insecure cookies only under the explicit `local` Spring profile. It also supplies
+fixed, clearly non-production OTP and request-source peppers solely to make the documented local
+stack runnable. Do not reuse, override, or deploy those Compose values outside local development:
+production deployments must provide unique secret `OTP_HASH_PEPPER` and `REQUEST_SOURCE_PEPPER`
+values, retain secure cookies, and disable the development OTP provider. Startup rejects insecure
+cookies or the development OTP provider unless the explicit `local` or `test` profile is active.
+DEV-005 replaces process-local prototype tokens
 with PostgreSQL-backed sessions, so deployment invalidates any legacy prototype token and
 clients must authenticate again. The deprecated `/api/auth/request-otp`, `/api/auth/verify-otp`,
 and `/api/me` paths remain mobile compatibility adapters; new consumers must use the canonical

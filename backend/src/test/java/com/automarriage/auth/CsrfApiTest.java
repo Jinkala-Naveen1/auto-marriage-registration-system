@@ -18,6 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -135,23 +136,51 @@ class CsrfApiTest extends PostgresIntegrationTest {
   }
 
   @Test
-  void expiredCookieSessionReturnsStableSessionExpiredError() throws Exception {
+  void expiredCookieSessionCanLogOutIdempotentlyAndClearBrowserCookies() throws Exception {
     jdbc.update("update auth_sessions set idle_expires_at = ? where id = ?",
         Timestamp.from(Instant.now().minusSeconds(1)), webSessionId);
 
     mockMvc.perform(post("/api/auth/logout").cookie(sessionCookie))
-        .andExpect(status().isUnauthorized())
-        .andExpect(jsonPath("$.code").value("SESSION_EXPIRED"));
+        .andExpect(status().isNoContent())
+        .andExpect(result -> assertThat(result.getResponse().getHeaders(HttpHeaders.SET_COOKIE))
+            .anyMatch(value -> value.contains(properties.sessionCookieName() + "=")
+                && value.contains("Max-Age=0")));
   }
 
   @Test
-  void revokedCookieSessionReturnsStableSessionRevokedError() throws Exception {
+  void revokedCookieSessionCanLogOutIdempotentlyAndClearBrowserCookies() throws Exception {
     jdbc.update("update auth_sessions set revoked_at = ? where id = ?",
         Timestamp.from(Instant.now()), webSessionId);
 
     mockMvc.perform(post("/api/auth/logout").cookie(sessionCookie))
-        .andExpect(status().isUnauthorized())
-        .andExpect(jsonPath("$.code").value("SESSION_REVOKED"));
+        .andExpect(status().isNoContent())
+        .andExpect(result -> assertThat(result.getResponse().getHeaders(HttpHeaders.SET_COOKIE))
+            .anyMatch(value -> value.contains(properties.csrfCookieName() + "=")
+                && value.contains("Max-Age=0")));
+  }
+
+  @Test
+  void expiredCookieDoesNotPreventIssuingANewPublicOtpChallenge() throws Exception {
+    jdbc.update("update auth_sessions set idle_expires_at = ? where id = ?",
+        Timestamp.from(Instant.now().minusSeconds(1)), webSessionId);
+
+    mockMvc.perform(post("/api/auth/otp-challenges").cookie(sessionCookie)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"mobileNumber\":\"9876543222\",\"clientType\":\"WEB\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.challengeRef").exists());
+  }
+
+  @Test
+  void revokedCookieDoesNotPreventVerifyingAPublicOtpChallenge() throws Exception {
+    jdbc.update("update auth_sessions set revoked_at = ? where id = ?",
+        Timestamp.from(Instant.now()), webSessionId);
+    var challenge = challenges.issue("9876543223", ClientType.WEB, source("replacement"));
+
+    mockMvc.perform(post("/api/auth/otp-challenges/{challengeRef}/verify", challenge.challengeRef())
+            .cookie(sessionCookie).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"otp\":\"123456\"}"))
+        .andExpect(status().isOk());
   }
 
   @Test

@@ -21,6 +21,23 @@ public record AuthProperties(
     @NotBlank String requestSourcePepper,
     boolean secureCookies,
     boolean developmentOtpEnabled) {
+  public AuthProperties {
+    requirePositive(challengeTtl, "challengeTtl");
+    requirePositive(resendCooldown, "resendCooldown");
+    requirePositive(sessionIdleTtl, "sessionIdleTtl");
+    requirePositive(sessionAbsoluteTtl, "sessionAbsoluteTtl");
+    if (sessionIdleTtl != null && sessionAbsoluteTtl != null
+        && sessionIdleTtl.compareTo(sessionAbsoluteTtl) > 0) {
+      throw new IllegalArgumentException("sessionIdleTtl must not exceed sessionAbsoluteTtl");
+    }
+  }
+
+  private static void requirePositive(Duration value, String propertyName) {
+    if (value != null && (value.isZero() || value.isNegative())) {
+      throw new IllegalArgumentException(propertyName + " must be positive");
+    }
+  }
+
   public static AuthProperties defaults() {
     return new AuthProperties(
         Duration.ofMinutes(5),

@@ -10,6 +10,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.automarriage.PostgresIntegrationTest;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.Cookie;
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -91,6 +93,33 @@ class WebAuthenticationApiTest extends PostgresIntegrationTest {
             .cookie(credentials.sessionCookie(), credentials.csrfCookie())
             .header("X-CSRF-Token", credentials.csrfCookie().getValue()))
         .andExpect(status().isNoContent());
+  }
+
+  @Test
+  void staleWebLogoutClearsBothCookiesWithoutCsrfButMobileBearerLogoutSetsNoCookies()
+      throws Exception {
+    var web = webCredentials("9876543213");
+    jdbc.update("update auth_sessions set idle_expires_at = ? where credential_hash = ?",
+        Timestamp.from(Instant.now().minusSeconds(1)), new CredentialHasher().hash(web.sessionCookie().getValue()));
+
+    var staleLogout = mockMvc.perform(post("/api/auth/logout")
+            .cookie(web.sessionCookie(), web.csrfCookie()))
+        .andExpect(status().isNoContent())
+        .andReturn().getResponse();
+    assertThat(staleLogout.getHeaders(HttpHeaders.SET_COOKIE)).anyMatch(
+        value -> value.contains("AMRS_SESSION=") && value.contains("Max-Age=0"));
+    assertThat(staleLogout.getHeaders(HttpHeaders.SET_COOKIE)).anyMatch(
+        value -> value.contains("AMRS_CSRF=") && value.contains("Max-Age=0"));
+
+    String mobileChallenge = issue("9876543214", "MOBILE");
+    var mobileVerification = mockMvc.perform(post("/api/auth/otp-challenges/{challengeRef}/verify", mobileChallenge)
+            .contentType(APPLICATION_JSON).content("{\"otp\":\"123456\"}"))
+        .andExpect(status().isOk()).andReturn().getResponse();
+    String token = objectMapper.readTree(mobileVerification.getContentAsString()).path("token").textValue();
+
+    mockMvc.perform(post("/api/auth/logout").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+        .andExpect(status().isNoContent())
+        .andExpect(result -> assertThat(result.getResponse().getHeaders(HttpHeaders.SET_COOKIE)).isEmpty());
   }
 
   private String issue(String mobileNumber, String clientType) throws Exception {

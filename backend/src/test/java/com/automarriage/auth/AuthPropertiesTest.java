@@ -1,6 +1,7 @@
 package com.automarriage.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.automarriage.PostgresIntegrationTest;
 import java.time.Duration;
@@ -38,5 +39,21 @@ class AuthPropertiesTest extends PostgresIntegrationTest {
     assertThat(configuredProperties.requestSourcePepper()).isEqualTo("test-only-request-source-pepper");
     assertThat(configuredProperties.secureCookies()).isFalse();
     assertThat(configuredProperties.developmentOtpEnabled()).isTrue();
+  }
+
+  @Test
+  void rejectsNonPositiveDurationsAndIdleLifetimesLongerThanAbsoluteLifetimes() {
+    assertThatThrownBy(() -> new AuthProperties(
+        Duration.ZERO, 5, Duration.ofSeconds(30), Duration.ofMinutes(30), Duration.ofHours(12),
+        "AMRS_SESSION", "AMRS_CSRF", "otp-pepper", "source-pepper", true, false))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> new AuthProperties(
+        Duration.ofMinutes(5), 5, Duration.ofSeconds(-1), Duration.ofMinutes(30), Duration.ofHours(12),
+        "AMRS_SESSION", "AMRS_CSRF", "otp-pepper", "source-pepper", true, false))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> new AuthProperties(
+        Duration.ofMinutes(5), 5, Duration.ofSeconds(30), Duration.ofHours(13), Duration.ofHours(12),
+        "AMRS_SESSION", "AMRS_CSRF", "otp-pepper", "source-pepper", true, false))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 }

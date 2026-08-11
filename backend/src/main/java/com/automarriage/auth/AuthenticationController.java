@@ -131,6 +131,8 @@ public class AuthenticationController {
   })
   @PostMapping("/auth/logout")
   ResponseEntity<Void> logout(HttpServletRequest request) {
+    boolean bearerLogout = AuthenticationResolver.bearerCredential(
+        request.getHeader(HttpHeaders.AUTHORIZATION)) != null;
     AuthenticatedPrincipal principal = null;
     try {
       principal = resolver.resolve(request);
@@ -140,7 +142,7 @@ public class AuthenticationController {
           && !"AUTHENTICATION_REQUIRED".equals(exception.code())) throw exception;
     }
     return ResponseEntity.noContent()
-        .headers(principal != null && principal.clientType() == ClientType.WEB
+        .headers(!bearerLogout
             ? clearedCookies() : new HttpHeaders())
         .build();
   }

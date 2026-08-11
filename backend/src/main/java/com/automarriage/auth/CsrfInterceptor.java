@@ -35,7 +35,7 @@ public class CsrfInterceptor implements HandlerInterceptor {
   @Override
   public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler)
       throws Exception {
-    if (SAFE_METHODS.contains(request.getMethod())) {
+    if (SAFE_METHODS.contains(request.getMethod()) || isPublicAuthenticationRequest(request)) {
       return true;
     }
     String sessionCredential = AuthenticationResolver.cookieCredential(
@@ -46,11 +46,11 @@ public class CsrfInterceptor implements HandlerInterceptor {
     try {
       resolver.authenticateWithoutTouch(request);
     } catch (AuthenticationException exception) {
-      if (!"/api/auth/logout".equals(request.getRequestURI())
-          || (!"SESSION_REVOKED".equals(exception.code()) && !"SESSION_EXPIRED".equals(exception.code())
-          || !hasMatchingCsrfValues(request))) {
+      if (!isLogout(request)
+          || (!"SESSION_REVOKED".equals(exception.code()) && !"SESSION_EXPIRED".equals(exception.code()))) {
         throw exception;
       }
+      return true;
     }
     String csrfHeader = request.getHeader(CSRF_HEADER);
     boolean matchingDoubleSubmit = hasMatchingCsrfValues(request);
@@ -95,5 +95,20 @@ public class CsrfInterceptor implements HandlerInterceptor {
     return csrfCookie != null && csrfHeader != null
         && MessageDigest.isEqual(csrfCookie.getBytes(StandardCharsets.UTF_8),
             csrfHeader.getBytes(StandardCharsets.UTF_8));
+  }
+
+  private static boolean isLogout(HttpServletRequest request) {
+    return "/api/auth/logout".equals(request.getRequestURI());
+  }
+
+  private static boolean isPublicAuthenticationRequest(HttpServletRequest request) {
+    if (!"POST".equals(request.getMethod())) {
+      return false;
+    }
+    String path = request.getRequestURI();
+    return "/api/auth/otp-challenges".equals(path)
+        || path.matches("/api/auth/otp-challenges/[^/]+/verify")
+        || "/api/auth/request-otp".equals(path)
+        || "/api/auth/verify-otp".equals(path);
   }
 }
