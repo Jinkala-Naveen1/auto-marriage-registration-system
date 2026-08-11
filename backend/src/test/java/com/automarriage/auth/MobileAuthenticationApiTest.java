@@ -3,6 +3,7 @@ package com.automarriage.auth;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -37,6 +38,7 @@ class MobileAuthenticationApiTest extends PostgresIntegrationTest {
     String response = mockMvc.perform(post("/api/auth/otp-challenges/{challengeRef}/verify", challengeRef)
             .contentType(APPLICATION_JSON).content("{\"otp\":\"123456\"}"))
         .andExpect(status().isOk())
+        .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE))
         .andExpect(jsonPath("$.token").isNotEmpty())
         .andExpect(jsonPath("$.role").value("CITIZEN"))
         .andExpect(jsonPath("$.clientType").value("MOBILE"))
@@ -50,6 +52,15 @@ class MobileAuthenticationApiTest extends PostgresIntegrationTest {
     mockMvc.perform(post("/api/applications").header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
             .contentType(APPLICATION_JSON).content("{\"schemaVersion\":1}"))
         .andExpect(status().isOk());
+  }
+
+  @Test
+  void mobileLogoutDoesNotClearBrowserCookies() throws Exception {
+    String token = verify(issue("9876543215"));
+
+    mockMvc.perform(post("/api/auth/logout").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+        .andExpect(status().isNoContent())
+        .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE));
   }
 
   @Test
@@ -94,5 +105,13 @@ class MobileAuthenticationApiTest extends PostgresIntegrationTest {
         .andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString();
     return objectMapper.readTree(response).path("challengeRef").textValue();
+  }
+
+  private String verify(String challengeRef) throws Exception {
+    String response = mockMvc.perform(post("/api/auth/otp-challenges/{challengeRef}/verify", challengeRef)
+            .contentType(APPLICATION_JSON).content("{\"otp\":\"123456\"}"))
+        .andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    return objectMapper.readTree(response).path("token").textValue();
   }
 }

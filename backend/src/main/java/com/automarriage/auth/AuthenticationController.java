@@ -63,13 +63,18 @@ public class AuthenticationController {
 
   @PostMapping("/auth/logout")
   ResponseEntity<Void> logout(HttpServletRequest request) {
+    AuthenticatedPrincipal principal = null;
     try {
-      authentication.logout(resolver.resolve(request).sessionId());
+      principal = resolver.resolve(request);
+      authentication.logout(principal.sessionId());
     } catch (AuthenticationException exception) {
       if (!"SESSION_REVOKED".equals(exception.code()) && !"SESSION_EXPIRED".equals(exception.code())
           && !"AUTHENTICATION_REQUIRED".equals(exception.code())) throw exception;
     }
-    return ResponseEntity.noContent().headers(clearedCookies()).build();
+    return ResponseEntity.noContent()
+        .headers(principal != null && principal.clientType() == ClientType.WEB
+            ? clearedCookies() : new HttpHeaders())
+        .build();
   }
 
   @Operation(deprecated = true, summary = "Deprecated mobile OTP challenge adapter")
