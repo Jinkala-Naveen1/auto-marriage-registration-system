@@ -40,7 +40,7 @@ public final class SubmissionReadinessService {
     requireWitnesses(violations, draft.witnesses());
     requireAdultOnMarriageDate(violations, draft.bride(), "bride", draft.marriage());
     requireAdultOnMarriageDate(violations, draft.groom(), "groom", draft.marriage());
-    return violations.stream().sorted(ORDER).distinct().toList();
+    return sorted(violations);
   }
 
   public void requireReady(ApplicationDraft draft) {
@@ -58,8 +58,12 @@ public final class SubmissionReadinessService {
     requireEvidence(violations, evidence);
     requireDeclarations(violations, declarations);
     if (!violations.isEmpty()) {
-      throw new SubmissionNotReadyException(violations);
+      throw new SubmissionNotReadyException(sorted(violations));
     }
+  }
+
+  private List<SubmissionViolation> sorted(List<SubmissionViolation> violations) {
+    return violations.stream().sorted(ORDER).distinct().toList();
   }
 
   private void requireEvidence(
