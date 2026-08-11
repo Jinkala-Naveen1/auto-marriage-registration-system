@@ -47,6 +47,7 @@ public class JdbcEvidenceRepository implements EvidenceRepository {
     if (expectedVersion < 0) {
       throw new IllegalArgumentException("expectedVersion must not be negative");
     }
+    lockInState(applicationId, "DRAFT", "CORRECTION_REQUESTED");
 
     int changed = expectedVersion == 0 ? insert(applicationId, type, filename, reference, now)
         : replace(applicationId, type, filename, reference, expectedVersion, now);
@@ -70,6 +71,7 @@ public class JdbcEvidenceRepository implements EvidenceRepository {
     if (target != EvidenceStatus.ACCEPTED && target != EvidenceStatus.CORRECTION_REQUIRED) {
       throw new IllegalArgumentException("Review target must be ACCEPTED or CORRECTION_REQUIRED");
     }
+    lockInState(applicationId, "SUBMITTED");
 
     var changed = jdbc.update("update application_documents set status = ?, registrar_note = ?, "
             + "version = version + 1, updated_at = ? where application_id = ? and evidence_type = ? "
@@ -119,6 +121,14 @@ public class JdbcEvidenceRepository implements EvidenceRepository {
   private boolean inState(UUID applicationId, String... states) {
     return jdbc.queryForList("select status from marriage_applications where id = ?", String.class, applicationId)
         .stream().anyMatch(status -> java.util.Arrays.asList(states).contains(status));
+  }
+
+  private void lockInState(UUID applicationId, String... states) {
+    var locked = jdbc.queryForList("select status from marriage_applications where id = ? for update",
+        String.class, applicationId);
+    if (locked.stream().noneMatch(status -> java.util.Arrays.asList(states).contains(status))) {
+      throw new ApplicationStateConflictException();
+    }
   }
 
   private ApplicationEvidence require(UUID applicationId, EvidenceType type) {

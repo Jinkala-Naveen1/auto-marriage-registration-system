@@ -79,6 +79,11 @@ class JdbcDeclarationRepositoryTest extends PostgresIntegrationTest {
         .isInstanceOf(DataIntegrityViolationException.class);
     assertThatThrownBy(() -> jdbc.update("insert into application_declarations "
             + "(application_id, declaration_type, accepted_by, accepted_at, version) "
+            + "values (?, 'BOTH_PARTIES_CONSENT', ?, ?, 1)",
+        applicationId, java.util.UUID.randomUUID(), java.sql.Timestamp.from(NOW)))
+        .isInstanceOf(DataIntegrityViolationException.class);
+    assertThatThrownBy(() -> jdbc.update("insert into application_declarations "
+            + "(application_id, declaration_type, accepted_by, accepted_at, version) "
             + "values (?, 'INFORMATION_ACCURATE', ?, ?, 0)",
         applicationId, citizenId, java.sql.Timestamp.from(NOW)))
         .isInstanceOf(DataIntegrityViolationException.class);
