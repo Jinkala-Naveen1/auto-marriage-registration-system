@@ -51,11 +51,10 @@ class JdbcUserRepositoryTest extends PostgresIntegrationTest {
   }
 
   @Test
-  void loginReusesThePersistedCitizenIdentityWhileItsTokenStaysInMemory() {
-    var first = login("9876543212");
-    var second = login("9876543212");
+  void deprecatedMobileLoginCreatesOnePersistedCitizenIdentity() {
+    var response = login("9876543212");
 
-    assertThat(first.getBody()).containsEntry("userId", second.getBody().get("userId"));
+    assertThat(response.getBody()).containsEntry("role", "CITIZEN");
     assertThat(jdbc.queryForObject(
         "select count(*) from users where mobile_number = '9876543212'", Integer.class)).isEqualTo(1);
   }

@@ -4,7 +4,7 @@ End-to-end prototype for citizen marriage-registration applications and registra
 
 ## Included
 
-- Development OTP login with OTP `123456`
+- Durable OTP challenge authentication for browser and mobile clients; the OTP `123456` is available only in the explicit local development configuration
 - Typed, versioned citizen draft creation, incremental save/resume, submission, corrections, and status tracking
 - Registrar queue, correction requests, rejection, and approval
 - Draft certificate number and public verification code
@@ -62,6 +62,32 @@ The project can use the Maven installation bundled with IntelliJ, or a normal Ma
 mvn -f backend/pom.xml test
 ```
 
+## Authentication (DEV-005)
+
+The canonical authentication API is:
+
+- `POST /api/auth/otp-challenges` creates a `WEB` or `MOBILE` OTP challenge.
+- `POST /api/auth/otp-challenges/{challengeRef}/verify` verifies the challenge and creates a session.
+- `GET /api/auth/session` resolves the current session.
+- `POST /api/auth/logout` revokes the current session.
+
+Web verification sets an HttpOnly, SameSite=Lax `AMRS_SESSION` cookie plus a separate
+SameSite=Lax `AMRS_CSRF` cookie. Browser requests that change state must echo the CSRF
+value in the `X-CSRF-Token` header. Mobile verification returns one opaque bearer credential
+in the response; supply it only in `Authorization: Bearer <credential>`.
+
+OTP challenges expire after 5 minutes, allow 5 verification attempts, and apply a 30-second
+resend cooldown. Sessions have a 30-minute sliding idle lifetime and a 12-hour absolute
+lifetime. Logout is idempotent and revocation takes effect immediately.
+
+The Compose configuration is explicitly local development: it enables the development OTP
+provider and insecure cookies only for that environment. Production defaults require secure
+cookies and reject the development provider. DEV-005 replaces process-local prototype tokens
+with PostgreSQL-backed sessions, so deployment invalidates any legacy prototype token and
+clients must authenticate again. The deprecated `/api/auth/request-otp`, `/api/auth/verify-otp`,
+and `/api/me` paths remain mobile compatibility adapters; new consumers must use the canonical
+paths above.
+
 ## Citizen draft API
 
 - `POST /api/applications` creates a typed version-1 draft.
@@ -117,7 +143,7 @@ See `frontend/README.md` for routes, localization, security boundaries, tests, a
 
 ## Prototype storage note
 
-PostgreSQL is authoritative for prototype users, marriage applications, lifecycle
-history, and draft certificates. Bearer tokens remain process-local, so restarting
-the backend invalidates active sessions even though the persisted domain records
-remain available after a new login.
+PostgreSQL is authoritative for prototype users, marriage applications, lifecycle history,
+draft certificates, OTP challenges, and session hashes. Raw OTPs, session credentials, and
+CSRF values are never stored. Restarting a backend instance does not invalidate an active
+durable DEV-005 session; only pre-DEV-005 process-local prototype tokens require re-login.

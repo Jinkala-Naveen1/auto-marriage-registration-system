@@ -3,6 +3,7 @@ package com.automarriage;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import javax.sql.DataSource;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.flywaydb.core.Flyway;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,6 +14,8 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
 
 public abstract class PostgresIntegrationTest {
+  @Autowired JdbcTemplate jdbc;
+
   static {
     System.setProperty("api.version", "1.41");
   }
@@ -28,6 +31,15 @@ public abstract class PostgresIntegrationTest {
     registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
     registry.add("spring.datasource.username", POSTGRES::getUsername);
     registry.add("spring.datasource.password", POSTGRES::getPassword);
+  }
+
+  @BeforeEach
+  void clearAuthenticationState() {
+    if (jdbc == null) {
+      return;
+    }
+    jdbc.update("delete from auth_sessions");
+    jdbc.update("delete from otp_challenges");
   }
 }
 
