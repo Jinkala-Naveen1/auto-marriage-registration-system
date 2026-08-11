@@ -3,6 +3,13 @@ package com.automarriage;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.automarriage.api.ApplicationHistoryItem;
+import com.automarriage.auth.AuthenticationService;
+import com.automarriage.auth.AuthProperties;
+import com.automarriage.auth.ClientType;
+import com.automarriage.auth.CredentialHasher;
+import com.automarriage.auth.OtpChallengeService;
+import com.automarriage.auth.RequestSourceKey;
+import com.automarriage.auth.SessionCredentials;
 import com.automarriage.draft.ApplicationDraft;
 import com.automarriage.draft.ApplicationPayload;
 import com.automarriage.draft.MarriageDetailsDraft;
@@ -13,7 +20,6 @@ import com.automarriage.persistence.UserRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -28,20 +34,22 @@ class PersistenceRestartTest extends PostgresIntegrationTest {
     String applicationId;
     String applicationNumber;
     String verificationCode;
+    String citizenCredential;
     List<ApplicationHistoryItem> history;
 
     try (var first = startContext()) {
+      clearAuthenticationData(first);
       var store = first.getBean(Store.class);
-      var citizenLogin = store.login("9444444444", "123456");
-      var citizen = store.user("Bearer " + citizenLogin.get("token"));
-      var registrarLogin = store.login("9000000000", "123456");
-      var registrar = store.user("Bearer " + registrarLogin.get("token"));
+      var citizenSession = login(first, "9444444444");
+      var citizen = store.user(citizenSession.principal());
+      var registrar = store.user(login(first, "9000000000").principal());
 
       var owner = first.getBean(UserRepository.class).findById(java.util.UUID.fromString(citizen.id())).orElseThrow();
       var created = first.getBean(ApplicationRepository.class).create(owner, completeApplication(), Instant.now());
       applicationId = created.id().toString();
       applicationNumber = created.applicationNumber();
-      userId = (String) citizenLogin.get("userId");
+      userId = citizen.id();
+      citizenCredential = citizenSession.sessionCredential();
       store.submit(citizen, applicationId, 0L, "restart-submit-key");
       var approved = store.decide(registrar, applicationId, "approve", null);
       history = approved.history();
@@ -50,12 +58,11 @@ class PersistenceRestartTest extends PostgresIntegrationTest {
 
     try (var second = startContext()) {
       var store = second.getBean(Store.class);
-      var login = store.login("9444444444", "123456");
-      var citizen = store.user("Bearer " + login.get("token"));
+      var citizen = store.user(second.getBean(AuthenticationService.class).resolve(citizenCredential));
       var replay = store.submit(citizen, applicationId, 0L, "restart-submit-key");
       var reloaded = store.get(citizen, applicationId);
 
-      assertThat(login).containsEntry("userId", userId);
+      assertThat(citizen.id()).isEqualTo(userId);
       assertThat(reloaded.id().toString()).isEqualTo(applicationId);
       assertThat(reloaded.applicationNumber()).isEqualTo(applicationNumber);
       assertThat(reloaded.status()).isEqualTo("APPROVED");
@@ -75,6 +82,22 @@ class PersistenceRestartTest extends PostgresIntegrationTest {
             "--spring.datasource.url=" + POSTGRES.getJdbcUrl(),
             "--spring.datasource.username=" + POSTGRES.getUsername(),
             "--spring.datasource.password=" + POSTGRES.getPassword());
+  }
+
+  private static SessionCredentials login(ConfigurableApplicationContext context, String mobileNumber) {
+    var properties = context.getBean(AuthProperties.class);
+    var hasher = context.getBean(CredentialHasher.class);
+    var challenge = context.getBean(OtpChallengeService.class).issue(
+        mobileNumber,
+        ClientType.MOBILE,
+        RequestSourceKey.fromTrustedInput("restart-test:" + mobileNumber, hasher, properties));
+    return context.getBean(AuthenticationService.class).verify(challenge.challengeRef(), "123456");
+  }
+
+  private static void clearAuthenticationData(ConfigurableApplicationContext context) {
+    var jdbc = context.getBean(org.springframework.jdbc.core.JdbcTemplate.class);
+    jdbc.update("delete from auth_sessions");
+    jdbc.update("delete from otp_challenges");
   }
 
   private static ApplicationPayload completeApplication() {

@@ -18,6 +18,11 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/auto_marriage
       DB_USER: auto_marriage
       DB_PASSWORD: local_development_only
+      SPRING_PROFILES_ACTIVE: local
+      OTP_HASH_PEPPER: compose-local-only-otp-pepper-not-for-production
+      REQUEST_SOURCE_PEPPER: compose-local-only-request-source-pepper-not-for-production
+      APP_AUTH_SECURE_COOKIES: "false"
+      APP_AUTH_DEVELOPMENT_OTP_ENABLED: "true"
     ports:
       - "8080:8080"
     depends_on:

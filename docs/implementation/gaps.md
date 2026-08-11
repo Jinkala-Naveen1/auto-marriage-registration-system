@@ -2,14 +2,14 @@
 
 This register records intentional omissions and unresolved production-readiness
 work for the Auto Marriage Registration System. It is synchronized for
-`dev-004-submission-lifecycle` on 2026-08-10.
+`dev-005-secure-auth-sessions` on 2026-08-11.
 
 | ID | Severity | Area | Related | Status | Notes |
 |----|----------|------|---------|--------|-------|
 | GAP-001 | Resolved | Domain persistence | AC-16.1 | **RESOLVED** | PostgreSQL is authoritative for users, marriage applications, lifecycle history, and draft certificates. `PersistenceRestartTest` proves those records survive a Spring context restart against the same PostgreSQL instance. |
-| GAP-002 | Security | Bearer tokens | PIN-3 | **OPEN** | Bearer tokens are held in process memory. Restarting the backend invalidates sessions; token persistence, refresh, expiry, and revocation are outside this slice. |
-| GAP-003 | Security | Development OTP | PIN-3 | **OPEN** | OTP `123456` remains a development-only mechanism and is not production authentication. |
-| GAP-004 | Security | Production identity and access | dev-002 out of scope | **OPEN** | An approved production identity-provider, stronger authentication, session lifecycle, and access hardening capability is still required. |
+| GAP-002 | Resolved | Durable session revocation | PIN-3 | **RESOLVED** | PostgreSQL-backed `auth_sessions` store only credential and CSRF hashes with idle/absolute expiry and revocation state. `AuthenticationPersistenceTest` proves a session resolves from a second Spring context; `AuthenticationServiceTest`, `WebAuthenticationApiTest`, and `MobileAuthenticationApiTest` prove immediate, durable logout/revocation behavior. |
+| GAP-003 | Security | Local development OTP provider | PIN-3 | **OPEN** | OTP `123456` is retained only for explicit local/test development. Production defaults disable the provider, and `OtpProviderConfigurationTest` proves an external provider replaces the unavailable fallback. |
+| GAP-004 | Security | Approved production identity provider | dev-005 follow-on | **OPEN** | An approved production OTP/identity provider and its operational assurance are still required before production use. DEV-005 provides the durable challenge/session boundary but does not approve or integrate that provider. |
 | GAP-005 | Product | Object storage | dev-002 out of scope | **OPEN** | Application documents are not stored in production object storage. |
 | GAP-006 | Product | OCR | dev-002 out of scope | **OPEN** | No OCR or automated document extraction is implemented. |
 | GAP-007 | Legal / security | Signing and legal issuance | PIN-2 | **OPEN** | Draft certificates are not digitally signed and do not establish legal certificate validity. |
@@ -23,7 +23,7 @@ work for the Auto Marriage Registration System. It is synchronized for
 | GAP-015 | Product | Citizen draft wizard | dev-003 out of scope | **OPEN** | The backend exposes the typed resumable draft contract, but the Flutter multi-step wizard is deferred to a frontend delivery slice. |
 | GAP-016 | Resolved | Submission readiness | dev-004 | **RESOLVED** | Typed readiness rules, stable field violations, actor-aware lifecycle checks, and transactional durable idempotency replace the temporary compatibility path. Document and declaration policies remain separately open under GAP-005 and the requirements baseline. |
 | GAP-017 | Data | Future draft schema migration | dev-003 compatibility boundary | **OPEN** | The codec supports current version 1 plus the unversioned prototype shape. Migration from future versioned schemas requires an explicit new codec path before those schemas are accepted. |
-| GAP-018 | Integration / security | Frontend-backend convergence | FE-FND-12, FE-FND-13 | **OPEN** | `frontend-01` uses typed deterministic frontend mocks only. A later convergence ticket must adopt the authoritative generated OpenAPI client and validate backend paths, schemas, error-code mapping, HttpOnly-cookie attributes, CSRF behavior, session expiry/logout, and integrated browser tests. |
+| GAP-018 | Integration / security | Frontend-backend convergence | DEV-006, FE-FND-12, FE-FND-13 | **OPEN** | `frontend-01` uses typed deterministic frontend mocks only. DEV-006 must adopt the authoritative generated OpenAPI client and validate backend paths, schemas, error-code mapping, HttpOnly-cookie attributes, CSRF behavior, session expiry/logout, and integrated browser tests. |
 
 ## Update policy
 

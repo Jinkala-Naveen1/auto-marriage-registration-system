@@ -3,6 +3,7 @@ package com.automarriage;
 import com.automarriage.api.ApplicationHistoryItem;
 import com.automarriage.api.ApplicationResponse;
 import com.automarriage.api.ApplicationSummary;
+import com.automarriage.auth.AuthenticatedPrincipal;
 import com.automarriage.draft.ApplicationDraft;
 import com.automarriage.draft.ApplicationPayload;
 import com.automarriage.draft.DraftValidationException;
@@ -23,7 +24,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -40,7 +40,6 @@ class Store {
   final DraftValidationService draftValidation;
   final SubmissionService submissionService;
   final ApplicationLifecycle lifecycle;
-  final ConcurrentHashMap<String, UUID> tokens = new ConcurrentHashMap<>();
 
   @Autowired
   Store(
@@ -67,29 +66,8 @@ class Store {
         new DraftValidationService(Clock.systemUTC()), null, new ApplicationLifecycle());
   }
 
-  Map<String, Object> login(String mobile, String otp) {
-    if (mobile == null || !mobile.matches("\\d{10}")) bad("Mobile number must contain 10 digits");
-    if (!"123456".equals(otp)) {
-      throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid OTP");
-    }
-    var user = users.findOrCreateCitizen(mobile);
-    var token = UUID.randomUUID().toString();
-    tokens.put(token, user.id());
-    return new LinkedHashMap<>(Map.of(
-        "token", token,
-        "userId", user.id().toString(),
-        "mobileNumber", user.mobileNumber(),
-        "role", user.role()));
-  }
-
-  User user(String authorization) {
-    if (authorization == null || !authorization.startsWith("Bearer ")) {
-      throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required");
-    }
-    var userId = tokens.get(authorization.substring(7));
-    if (userId == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid token");
-    return users.findById(userId).map(Store::user)
-        .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid token"));
+  User user(AuthenticatedPrincipal principal) {
+    return new User(principal.userId().toString(), principal.mobileNumber(), principal.role());
   }
 
   void requireRole(User user, String role) {

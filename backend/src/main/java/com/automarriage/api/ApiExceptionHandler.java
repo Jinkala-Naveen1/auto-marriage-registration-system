@@ -1,5 +1,6 @@
 package com.automarriage.api;
 
+import com.automarriage.auth.AuthenticationException;
 import com.automarriage.draft.DraftSchemaCompatibilityException;
 import com.automarriage.draft.DraftValidationException;
 import com.automarriage.lifecycle.InvalidLifecycleTransitionException;
@@ -7,16 +8,31 @@ import com.automarriage.persistence.StaleApplicationVersionException;
 import com.automarriage.submission.IdempotencyKeyReusedException;
 import com.automarriage.submission.InvalidIdempotencyKeyException;
 import com.automarriage.submission.SubmissionNotReadyException;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
+  @ExceptionHandler(AuthenticationException.class)
+  ResponseEntity<ApiError> authentication(AuthenticationException exception) {
+    HttpStatus status = switch (exception.code()) {
+      case "INVALID_AUTH_REQUEST", "CONFLICTING_AUTH_CREDENTIALS" -> HttpStatus.BAD_REQUEST;
+      case "OTP_CHALLENGE_NOT_FOUND" -> HttpStatus.NOT_FOUND;
+      case "AUTH_RATE_LIMITED" -> HttpStatus.TOO_MANY_REQUESTS;
+      case "OTP_CHALLENGE_EXPIRED", "OTP_ATTEMPTS_EXCEEDED", "INVALID_OTP" -> HttpStatus.UNAUTHORIZED;
+      case "AUTHENTICATION_REQUIRED", "SESSION_EXPIRED", "SESSION_REVOKED" -> HttpStatus.UNAUTHORIZED;
+      default -> HttpStatus.UNAUTHORIZED;
+    };
+    return ResponseEntity.status(status).body(new ApiError(exception.code(), exception.getMessage()));
+  }
+
   @ExceptionHandler(SubmissionNotReadyException.class)
   ResponseEntity<ApiError> submissionReadiness(SubmissionNotReadyException exception) {
     var errors = exception.violations().stream()
@@ -65,9 +81,12 @@ public class ApiExceptionHandler {
         .body(new ApiError("UNSUPPORTED_DRAFT_SCHEMA", exception.getMessage()));
   }
 
-  @ExceptionHandler(HttpMessageNotReadableException.class)
-  ResponseEntity<ApiError> unreadable(HttpMessageNotReadableException exception) {
-    return ResponseEntity.badRequest().body(new ApiError("INVALID_REQUEST", "Request body is invalid"));
+  @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
+  ResponseEntity<ApiError> unreadable(Exception exception, HttpServletRequest request) {
+    boolean authenticationRequest = request.getRequestURI().startsWith("/api/auth/");
+    return ResponseEntity.badRequest().body(new ApiError(
+        authenticationRequest ? "INVALID_AUTH_REQUEST" : "INVALID_REQUEST",
+        authenticationRequest ? "Invalid authentication request" : "Request body is invalid"));
   }
 
   @ExceptionHandler(ResponseStatusException.class)
