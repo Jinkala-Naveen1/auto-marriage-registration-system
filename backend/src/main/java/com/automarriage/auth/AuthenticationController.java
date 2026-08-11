@@ -64,6 +64,8 @@ public class AuthenticationController {
 
   @Operation(summary = "Create an OTP challenge")
   @ApiResponses({
+      @ApiResponse(responseCode = "200", description = "OTP challenge created",
+          content = @Content(schema = @Schema(implementation = AuthApiModels.ChallengeResponse.class))),
       @ApiResponse(responseCode = "400", description = "Invalid authentication request",
           content = @Content(schema = @Schema(implementation = ApiError.class))),
       @ApiResponse(responseCode = "429", description = "OTP challenge request rate limited",
@@ -81,6 +83,8 @@ public class AuthenticationController {
 
   @Operation(summary = "Verify an OTP challenge")
   @ApiResponses({
+      @ApiResponse(responseCode = "200", description = "Session created",
+          content = @Content(schema = @Schema(implementation = SessionResponse.class))),
       @ApiResponse(responseCode = "400", description = "Invalid authentication request",
           content = @Content(schema = @Schema(implementation = ApiError.class))),
       @ApiResponse(responseCode = "401", description = "OTP verification failed",
@@ -99,6 +103,8 @@ public class AuthenticationController {
       summary = "Read the current session",
       security = {@SecurityRequirement(name = "bearerAuth"), @SecurityRequirement(name = "sessionCookie")})
   @ApiResponses({
+      @ApiResponse(responseCode = "200", description = "Current session",
+          content = @Content(schema = @Schema(implementation = SessionResponse.class))),
       @ApiResponse(responseCode = "400", description = "Conflicting credentials",
           content = @Content(schema = @Schema(implementation = ApiError.class))),
       @ApiResponse(responseCode = "401", description = "Authentication required or session unavailable",
@@ -140,6 +146,14 @@ public class AuthenticationController {
   }
 
   @Operation(deprecated = true, summary = "Deprecated mobile OTP challenge adapter")
+  @ApiResponses({
+      @ApiResponse(responseCode = "200", description = "OTP challenge created",
+          content = @Content(schema = @Schema(implementation = AuthApiModels.ChallengeResponse.class))),
+      @ApiResponse(responseCode = "400", description = "Invalid authentication request",
+          content = @Content(schema = @Schema(implementation = ApiError.class))),
+      @ApiResponse(responseCode = "429", description = "OTP challenge request rate limited",
+          content = @Content(schema = @Schema(implementation = ApiError.class)))
+  })
   @PostMapping("/auth/request-otp")
   AuthApiModels.ChallengeResponse requestOtp(
       @RequestBody ChallengeRequest request, HttpServletRequest servletRequest) {
@@ -151,6 +165,16 @@ public class AuthenticationController {
   }
 
   @Operation(deprecated = true, summary = "Deprecated mobile OTP verification adapter")
+  @ApiResponses({
+      @ApiResponse(responseCode = "200", description = "Session created",
+          content = @Content(schema = @Schema(implementation = SessionResponse.class))),
+      @ApiResponse(responseCode = "400", description = "Invalid authentication request",
+          content = @Content(schema = @Schema(implementation = ApiError.class))),
+      @ApiResponse(responseCode = "401", description = "OTP verification failed",
+          content = @Content(schema = @Schema(implementation = ApiError.class))),
+      @ApiResponse(responseCode = "429", description = "OTP challenge request rate limited",
+          content = @Content(schema = @Schema(implementation = ApiError.class)))
+  })
   @PostMapping("/auth/verify-otp")
   ResponseEntity<SessionResponse> legacyVerify(
       @RequestBody LegacyVerifyRequest request, HttpServletRequest servletRequest) {
@@ -160,7 +184,18 @@ public class AuthenticationController {
     return verificationResponse(authentication.verify(challenge.challengeRef(), request.otp()));
   }
 
-  @Operation(deprecated = true, summary = "Deprecated alias for the current session")
+  @Operation(
+      deprecated = true,
+      summary = "Deprecated alias for the current session",
+      security = {@SecurityRequirement(name = "bearerAuth"), @SecurityRequirement(name = "sessionCookie")})
+  @ApiResponses({
+      @ApiResponse(responseCode = "200", description = "Current session",
+          content = @Content(schema = @Schema(implementation = SessionResponse.class))),
+      @ApiResponse(responseCode = "400", description = "Conflicting credentials",
+          content = @Content(schema = @Schema(implementation = ApiError.class))),
+      @ApiResponse(responseCode = "401", description = "Authentication required or session unavailable",
+          content = @Content(schema = @Schema(implementation = ApiError.class)))
+  })
   @GetMapping("/me")
   SessionResponse me(HttpServletRequest request) {
     return session(request);

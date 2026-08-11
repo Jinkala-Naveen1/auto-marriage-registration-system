@@ -13,15 +13,19 @@ import jakarta.servlet.http.Cookie;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@ExtendWith(OutputCaptureExtension.class)
 class AuthenticationSecurityTest extends PostgresIntegrationTest {
   @Autowired MockMvc mockMvc;
   @Autowired ObjectMapper objectMapper;
@@ -54,11 +58,47 @@ class AuthenticationSecurityTest extends PostgresIntegrationTest {
     assertThat(error).doesNotContain(token).doesNotContain("123456");
   }
 
+  @Test
+  void runtimeLogsNeverContainRawOtpSessionBearerOrCsrfSecrets(CapturedOutput output)
+      throws Exception {
+    String mobileChallengeRef = issue("9876543214");
+    String bearer = verify(mobileChallengeRef);
+    mockMvc.perform(get("/api/auth/session").header(HttpHeaders.AUTHORIZATION, "Bearer " + bearer))
+        .andExpect(status().isOk());
+
+    String webChallengeRef = issue("9876543215", "WEB");
+    var webVerification = mockMvc.perform(post("/api/auth/otp-challenges/{challengeRef}/verify", webChallengeRef)
+            .contentType(APPLICATION_JSON).content("{\"otp\":\"123456\"}"))
+        .andExpect(status().isOk())
+        .andReturn().getResponse();
+    Cookie sessionCookie = webVerification.getCookie("AMRS_SESSION");
+    Cookie csrfCookie = webVerification.getCookie("AMRS_CSRF");
+
+    mockMvc.perform(post("/api/auth/logout")
+            .cookie(sessionCookie, csrfCookie)
+            .header("X-CSRF-Token", "incorrect-csrf-token"))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("CSRF_VALIDATION_FAILED"));
+    mockMvc.perform(get("/api/auth/session")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer invalid-bearer-token"))
+        .andExpect(status().isUnauthorized());
+
+    assertThat(output)
+        .doesNotContain("123456")
+        .doesNotContain(bearer)
+        .doesNotContain(sessionCookie.getValue())
+        .doesNotContain(csrfCookie.getValue());
+  }
+
   private String issue(String mobileNumber) throws Exception {
+    return issue(mobileNumber, "MOBILE");
+  }
+
+  private String issue(String mobileNumber, String clientType) throws Exception {
     String response = mockMvc.perform(post("/api/auth/otp-challenges")
             .contentType(APPLICATION_JSON)
             .content(objectMapper.writeValueAsString(
-                Map.of("mobileNumber", mobileNumber, "clientType", "MOBILE"))))
+                Map.of("mobileNumber", mobileNumber, "clientType", clientType))))
         .andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString();
     return objectMapper.readTree(response).path("challengeRef").textValue();
