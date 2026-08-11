@@ -1,10 +1,21 @@
 package com.automarriage.auth;
 
+import com.automarriage.api.ApiError;
 import com.automarriage.auth.AuthApiModels.ChallengeRequest;
 import com.automarriage.auth.AuthApiModels.LegacyVerifyRequest;
 import com.automarriage.auth.AuthApiModels.SessionResponse;
 import com.automarriage.auth.AuthApiModels.VerifyRequest;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
+import io.swagger.v3.oas.annotations.enums.SecuritySchemeIn;
+import io.swagger.v3.oas.annotations.enums.SecuritySchemeType;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.security.SecurityScheme;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.UUID;
 import org.springframework.http.HttpHeaders;
@@ -19,6 +30,18 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api")
+@SecurityScheme(
+    name = "bearerAuth",
+    type = SecuritySchemeType.HTTP,
+    scheme = "bearer",
+    bearerFormat = "opaque",
+    description = "Opaque mobile session credential supplied in the Authorization header.")
+@SecurityScheme(
+    name = "sessionCookie",
+    type = SecuritySchemeType.APIKEY,
+    in = SecuritySchemeIn.COOKIE,
+    paramName = "AMRS_SESSION",
+    description = "HttpOnly browser session cookie; unsafe requests also require X-CSRF-Token.")
 public class AuthenticationController {
   private final OtpChallengeService challenges;
   private final AuthenticationService authentication;
@@ -39,6 +62,13 @@ public class AuthenticationController {
     this.properties = properties;
   }
 
+  @Operation(summary = "Create an OTP challenge")
+  @ApiResponses({
+      @ApiResponse(responseCode = "400", description = "Invalid authentication request",
+          content = @Content(schema = @Schema(implementation = ApiError.class))),
+      @ApiResponse(responseCode = "429", description = "OTP challenge request rate limited",
+          content = @Content(schema = @Schema(implementation = ApiError.class)))
+  })
   @PostMapping("/auth/otp-challenges")
   AuthApiModels.ChallengeResponse issue(
       @RequestBody ChallengeRequest request, HttpServletRequest servletRequest) {
@@ -49,6 +79,15 @@ public class AuthenticationController {
         challenge.challengeRef(), challenge.maskedDestination(), challenge.expiresAt());
   }
 
+  @Operation(summary = "Verify an OTP challenge")
+  @ApiResponses({
+      @ApiResponse(responseCode = "400", description = "Invalid authentication request",
+          content = @Content(schema = @Schema(implementation = ApiError.class))),
+      @ApiResponse(responseCode = "401", description = "OTP verification failed",
+          content = @Content(schema = @Schema(implementation = ApiError.class))),
+      @ApiResponse(responseCode = "404", description = "OTP challenge not found",
+          content = @Content(schema = @Schema(implementation = ApiError.class)))
+  })
   @PostMapping("/auth/otp-challenges/{challengeRef}/verify")
   ResponseEntity<SessionResponse> verify(
       @PathVariable UUID challengeRef, @RequestBody VerifyRequest request) {
@@ -56,11 +95,34 @@ public class AuthenticationController {
     return verificationResponse(authentication.verify(challengeRef, request.otp()));
   }
 
+  @Operation(
+      summary = "Read the current session",
+      security = {@SecurityRequirement(name = "bearerAuth"), @SecurityRequirement(name = "sessionCookie")})
+  @ApiResponses({
+      @ApiResponse(responseCode = "400", description = "Conflicting credentials",
+          content = @Content(schema = @Schema(implementation = ApiError.class))),
+      @ApiResponse(responseCode = "401", description = "Authentication required or session unavailable",
+          content = @Content(schema = @Schema(implementation = ApiError.class)))
+  })
   @GetMapping("/auth/session")
   SessionResponse session(HttpServletRequest request) {
     return response(resolver.resolve(request), null);
   }
 
+  @Operation(
+      summary = "Log out the current session",
+      security = {@SecurityRequirement(name = "bearerAuth"), @SecurityRequirement(name = "sessionCookie")},
+      parameters = @Parameter(
+          name = "X-CSRF-Token",
+          in = ParameterIn.HEADER,
+          description = "Required for cookie-authenticated logout; not required for bearer-only logout."))
+  @ApiResponses({
+      @ApiResponse(responseCode = "204", description = "Session revoked"),
+      @ApiResponse(responseCode = "400", description = "Conflicting credentials",
+          content = @Content(schema = @Schema(implementation = ApiError.class))),
+      @ApiResponse(responseCode = "403", description = "CSRF validation failed for cookie authentication",
+          content = @Content(schema = @Schema(implementation = ApiError.class)))
+  })
   @PostMapping("/auth/logout")
   ResponseEntity<Void> logout(HttpServletRequest request) {
     AuthenticatedPrincipal principal = null;
