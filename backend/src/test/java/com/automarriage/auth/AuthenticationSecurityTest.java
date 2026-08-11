@@ -61,6 +61,9 @@ class AuthenticationSecurityTest extends PostgresIntegrationTest {
   @Test
   void runtimeLogsNeverContainRawOtpSessionBearerOrCsrfSecrets(CapturedOutput output)
       throws Exception {
+    String invalidOtp = "000000";
+    String invalidCsrf = "incorrect-csrf-token";
+    String invalidBearer = "invalid-bearer-token";
     String mobileChallengeRef = issue("9876543214");
     String bearer = verify(mobileChallengeRef);
     mockMvc.perform(get("/api/auth/session").header(HttpHeaders.AUTHORIZATION, "Bearer " + bearer))
@@ -76,18 +79,26 @@ class AuthenticationSecurityTest extends PostgresIntegrationTest {
 
     mockMvc.perform(post("/api/auth/logout")
             .cookie(sessionCookie, csrfCookie)
-            .header("X-CSRF-Token", "incorrect-csrf-token"))
+            .header("X-CSRF-Token", invalidCsrf))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.code").value("CSRF_VALIDATION_FAILED"));
     mockMvc.perform(get("/api/auth/session")
-            .header(HttpHeaders.AUTHORIZATION, "Bearer invalid-bearer-token"))
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + invalidBearer))
         .andExpect(status().isUnauthorized());
+    String invalidOtpChallengeRef = issue("9876543216");
+    mockMvc.perform(post("/api/auth/otp-challenges/{challengeRef}/verify", invalidOtpChallengeRef)
+            .contentType(APPLICATION_JSON).content("{\"otp\":\"" + invalidOtp + "\"}"))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.code").value("INVALID_OTP"));
 
     assertThat(output)
         .doesNotContain("123456")
+        .doesNotContain(invalidOtp)
         .doesNotContain(bearer)
         .doesNotContain(sessionCookie.getValue())
-        .doesNotContain(csrfCookie.getValue());
+        .doesNotContain(csrfCookie.getValue())
+        .doesNotContain(invalidCsrf)
+        .doesNotContain(invalidBearer);
   }
 
   private String issue(String mobileNumber) throws Exception {
