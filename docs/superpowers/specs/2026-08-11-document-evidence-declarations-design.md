@@ -157,6 +157,7 @@ Responses expose only workflow metadata and never persistence internals.
 The API adds:
 
 - `EVIDENCE_TYPE_INVALID`
+- `EVIDENCE_METADATA_INVALID`
 - `EVIDENCE_REQUIRED`
 - `DECLARATION_REQUIRED`
 - `EVIDENCE_REVIEW_INCOMPLETE`
