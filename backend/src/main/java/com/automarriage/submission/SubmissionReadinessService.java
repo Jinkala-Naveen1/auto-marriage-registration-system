@@ -5,8 +5,14 @@ import com.automarriage.draft.DraftValidationService;
 import com.automarriage.draft.MarriageDetailsDraft;
 import com.automarriage.draft.PartyDraft;
 import com.automarriage.draft.WitnessDraft;
+import com.automarriage.evidence.ApplicationDeclaration;
+import com.automarriage.evidence.ApplicationEvidence;
+import com.automarriage.evidence.DeclarationType;
+import com.automarriage.evidence.EvidenceType;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.Collection;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
 import org.springframework.stereotype.Service;
@@ -41,6 +47,48 @@ public final class SubmissionReadinessService {
     var violations = evaluate(draft);
     if (!violations.isEmpty()) {
       throw new SubmissionNotReadyException(violations);
+    }
+  }
+
+  public void requireReady(
+      ApplicationDraft draft,
+      Collection<ApplicationEvidence> evidence,
+      Collection<ApplicationDeclaration> declarations) {
+    var violations = new ArrayList<>(evaluate(draft));
+    requireEvidence(violations, evidence);
+    requireDeclarations(violations, declarations);
+    if (!violations.isEmpty()) {
+      throw new SubmissionNotReadyException(violations);
+    }
+  }
+
+  private void requireEvidence(
+      List<SubmissionViolation> output, Collection<ApplicationEvidence> evidence) {
+    Objects.requireNonNull(evidence, "evidence");
+    var present = EnumSet.noneOf(EvidenceType.class);
+    for (var item : evidence) {
+      present.add(Objects.requireNonNull(item, "evidence item").type());
+    }
+    for (var type : EvidenceType.values()) {
+      if (!present.contains(type)) {
+        output.add(new SubmissionViolation("EVIDENCE_REQUIRED", "evidence." + type.name(),
+            "Required evidence has not been provided"));
+      }
+    }
+  }
+
+  private void requireDeclarations(
+      List<SubmissionViolation> output, Collection<ApplicationDeclaration> declarations) {
+    Objects.requireNonNull(declarations, "declarations");
+    var accepted = EnumSet.noneOf(DeclarationType.class);
+    for (var declaration : declarations) {
+      accepted.add(Objects.requireNonNull(declaration, "declaration").type());
+    }
+    for (var type : DeclarationType.values()) {
+      if (!accepted.contains(type)) {
+        output.add(new SubmissionViolation("DECLARATION_REQUIRED", "declarations." + type.name(),
+            "Required declaration has not been accepted"));
+      }
     }
   }
 

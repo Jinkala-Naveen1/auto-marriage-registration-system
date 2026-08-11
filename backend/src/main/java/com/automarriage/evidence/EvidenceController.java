@@ -21,24 +21,27 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/applications/{applicationId}/evidence")
+@RequestMapping("/api/applications/{applicationId}")
 public class EvidenceController {
   private final EvidenceService service;
+  private final DeclarationService declarations;
   private final AuthenticationResolver authentication;
 
-  public EvidenceController(EvidenceService service, AuthenticationResolver authentication) {
+  public EvidenceController(
+      EvidenceService service, DeclarationService declarations, AuthenticationResolver authentication) {
     this.service = service;
+    this.declarations = declarations;
     this.authentication = authentication;
   }
 
-  @GetMapping
+  @GetMapping("/evidence")
   @SecurityRequirement(name = "bearerAuth")
   @SecurityRequirement(name = "sessionCookie")
   List<EvidenceResponse> list(HttpServletRequest request, @PathVariable UUID applicationId) {
     return service.list(authentication.resolve(request), applicationId);
   }
 
-  @PutMapping("/{type}")
+  @PutMapping("/evidence/{type}")
   @ResponseStatus(HttpStatus.OK)
   @SecurityRequirement(name = "bearerAuth")
   @SecurityRequirement(name = "sessionCookie")
@@ -59,5 +62,27 @@ public class EvidenceController {
       @PathVariable EvidenceType type,
       @RequestBody ProvideEvidenceRequest body) {
     return service.provide(authentication.resolve(request), applicationId, type, body);
+  }
+
+  @PutMapping("/declarations")
+  @ResponseStatus(HttpStatus.OK)
+  @SecurityRequirement(name = "bearerAuth")
+  @SecurityRequirement(name = "sessionCookie")
+  @Parameter(name = "X-CSRF-Token", in = ParameterIn.HEADER,
+      description = "Required for cookie-authenticated requests; not required for bearer-only requests.")
+  @ApiResponses({
+      @ApiResponse(responseCode = "200", description = "Declarations accepted"),
+      @ApiResponse(responseCode = "400", description = "Declarations must be accepted together",
+          content = @Content(schema = @Schema(implementation = com.automarriage.api.ApiError.class))),
+      @ApiResponse(responseCode = "401", description = "Authentication required"),
+      @ApiResponse(responseCode = "403", description = "Citizen role and CSRF required"),
+      @ApiResponse(responseCode = "404", description = "Application not found"),
+      @ApiResponse(responseCode = "409", description = "Application state conflict")
+  })
+  List<DeclarationResponse> acceptDeclarations(
+      HttpServletRequest request,
+      @PathVariable UUID applicationId,
+      @RequestBody AcceptDeclarationsRequest body) {
+    return declarations.acceptAll(authentication.resolve(request), applicationId, body);
   }
 }

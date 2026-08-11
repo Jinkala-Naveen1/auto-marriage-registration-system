@@ -10,6 +10,11 @@ import com.automarriage.draft.DraftValidationService;
 import com.automarriage.draft.MarriageDetailsDraft;
 import com.automarriage.draft.PartyDraft;
 import com.automarriage.draft.WitnessDraft;
+import com.automarriage.evidence.ApplicationDeclaration;
+import com.automarriage.evidence.ApplicationEvidence;
+import com.automarriage.evidence.DeclarationType;
+import com.automarriage.evidence.EvidenceStatus;
+import com.automarriage.evidence.EvidenceType;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -83,6 +88,34 @@ class SubmissionReadinessServiceTest {
         });
   }
 
+  @Test
+  void submissionRequiresEachEvidenceAndDeclarationTypeInStableOrder() {
+    var error = org.assertj.core.api.Assertions.catchThrowable(() -> service.requireReady(
+        completeDraft(LocalDate.of(2000, 1, 1), LocalDate.of(1999, 1, 1), LocalDate.of(2026, 8, 9)),
+        List.of(), List.of()));
+
+    assertThat(error).isInstanceOf(SubmissionNotReadyException.class);
+    assertThat(((SubmissionNotReadyException) error).violations())
+        .extracting(SubmissionViolation::code, SubmissionViolation::field)
+        .containsExactly(
+            tuple("DECLARATION_REQUIRED", "declarations.BOTH_PARTIES_CONSENT"),
+            tuple("DECLARATION_REQUIRED", "declarations.INFORMATION_ACCURATE"),
+            tuple("EVIDENCE_REQUIRED", "evidence.ADDRESS_PROOF"),
+            tuple("EVIDENCE_REQUIRED", "evidence.BRIDE_AGE_PROOF"),
+            tuple("EVIDENCE_REQUIRED", "evidence.BRIDE_IDENTITY"),
+            tuple("EVIDENCE_REQUIRED", "evidence.GROOM_AGE_PROOF"),
+            tuple("EVIDENCE_REQUIRED", "evidence.GROOM_IDENTITY"),
+            tuple("EVIDENCE_REQUIRED", "evidence.MARRIAGE_EVIDENCE"));
+  }
+
+  @Test
+  void submissionDoesNotRequireRegistrarEvidenceAcceptance() {
+    var draft = completeDraft(LocalDate.of(2000, 1, 1), LocalDate.of(1999, 1, 1),
+        LocalDate.of(2026, 8, 9));
+
+    service.requireReady(draft, providedEvidence(), acceptedDeclarations());
+  }
+
   private ApplicationDraft completeDraft(LocalDate brideBirthDate, LocalDate groomBirthDate,
       LocalDate marriageDate) {
     return new ApplicationDraft(1, null, party("Bride", brideBirthDate), party("Groom", groomBirthDate),
@@ -96,5 +129,16 @@ class SubmissionReadinessServiceTest {
 
   private WitnessDraft witness(String name) {
     return new WitnessDraft(UUID.randomUUID(), name, null, null, null);
+  }
+
+  private List<ApplicationEvidence> providedEvidence() {
+    return java.util.Arrays.stream(EvidenceType.values()).map(type -> new ApplicationEvidence(
+        UUID.randomUUID(), UUID.randomUUID(), type, type.name().toLowerCase() + ".pdf", "reference",
+        EvidenceStatus.PROVIDED, null, 1, Instant.EPOCH, Instant.EPOCH)).toList();
+  }
+
+  private List<ApplicationDeclaration> acceptedDeclarations() {
+    return java.util.Arrays.stream(DeclarationType.values()).map(type -> new ApplicationDeclaration(
+        UUID.randomUUID(), type, UUID.randomUUID(), Instant.EPOCH, 1)).toList();
   }
 }

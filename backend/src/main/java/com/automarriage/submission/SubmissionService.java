@@ -2,6 +2,8 @@ package com.automarriage.submission;
 
 import com.automarriage.api.ApplicationHistoryItem;
 import com.automarriage.api.ApplicationResponse;
+import com.automarriage.evidence.DeclarationRepository;
+import com.automarriage.evidence.EvidenceRepository;
 import com.automarriage.lifecycle.ApplicationLifecycle;
 import com.automarriage.persistence.ApplicationRecord;
 import com.automarriage.persistence.ApplicationRepository;
@@ -30,6 +32,8 @@ public class SubmissionService {
 
   private final ApplicationRepository applications;
   private final IdempotencyRepository idempotency;
+  private final EvidenceRepository evidence;
+  private final DeclarationRepository declarations;
   private final SubmissionReadinessService readiness;
   private final ApplicationLifecycle lifecycle;
   private final ObjectMapper objectMapper;
@@ -38,12 +42,16 @@ public class SubmissionService {
   public SubmissionService(
       ApplicationRepository applications,
       IdempotencyRepository idempotency,
+      EvidenceRepository evidence,
+      DeclarationRepository declarations,
       SubmissionReadinessService readiness,
       ApplicationLifecycle lifecycle,
       ObjectMapper objectMapper,
       Clock clock) {
     this.applications = applications;
     this.idempotency = idempotency;
+    this.evidence = evidence;
+    this.declarations = declarations;
     this.readiness = readiness;
     this.lifecycle = lifecycle;
     this.objectMapper = objectMapper;
@@ -70,7 +78,8 @@ public class SubmissionService {
       throw new StaleApplicationVersionException();
     }
     lifecycle.requireAllowed(application.status(), "SUBMITTED", actor.role());
-    readiness.requireReady(application.payload().draft());
+    readiness.requireReady(application.payload().draft(), evidence.findAll(applicationId),
+        declarations.findAll(applicationId));
 
     var now = Instant.now(clock);
     idempotency.reserve(
