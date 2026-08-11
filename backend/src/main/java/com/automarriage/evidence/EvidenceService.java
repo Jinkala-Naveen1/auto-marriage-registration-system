@@ -48,6 +48,50 @@ public class EvidenceService {
     return response(updated);
   }
 
+  public EvidenceResponse review(
+      AuthenticatedPrincipal principal,
+      UUID applicationId,
+      EvidenceType type,
+      ReviewEvidenceRequest request) {
+    var application = reviewableApplication(principal, applicationId);
+    if (request == null || type == null || request.status() == null || request.expectedVersion() <= 0
+        || (request.status() != EvidenceStatus.ACCEPTED
+            && request.status() != EvidenceStatus.CORRECTION_REQUIRED)) {
+      throw invalidMetadata();
+    }
+    String note = request.note();
+    if (request.status() == EvidenceStatus.CORRECTION_REQUIRED) {
+      if (note == null || note.isBlank()) {
+        throw new EvidenceException("EVIDENCE_CORRECTION_NOTE_REQUIRED",
+            "A correction-required evidence item needs a registrar note");
+      }
+      note = note.trim();
+      if (note.length() > 1000) {
+        throw invalidMetadata();
+      }
+    } else {
+      note = null;
+    }
+    return response(evidence.review(application.id(), type, request.status(), note,
+        request.expectedVersion(), Instant.now(clock)));
+  }
+
+  public void requireCorrectionReady(UUID applicationId) {
+    evidence.lockApplication(applicationId);
+    boolean hasCorrection = evidence.findAll(applicationId).stream()
+        .anyMatch(item -> item.status() == EvidenceStatus.CORRECTION_REQUIRED
+            && item.registrarNote() != null && !item.registrarNote().isBlank());
+    if (!hasCorrection) {
+      throw new EvidenceException("EVIDENCE_REVIEW_INCOMPLETE",
+          "At least one evidence item must require correction");
+    }
+  }
+
+  public void requireApprovalReady(UUID applicationId) {
+    evidence.lockApplication(applicationId);
+    new EvidencePolicy().requireApprovalReady(evidence.findAll(applicationId));
+  }
+
   private com.automarriage.persistence.ApplicationRecord ownedApplication(
       AuthenticatedPrincipal principal, UUID applicationId) {
     if (principal == null || !"CITIZEN".equals(principal.role())) {
@@ -59,6 +103,17 @@ public class EvidenceService {
     return applications.findById(applicationId)
         .filter(application -> application.ownerId().equals(principal.userId()))
         .orElseThrow(EvidenceService::notFound);
+  }
+
+  private com.automarriage.persistence.ApplicationRecord reviewableApplication(
+      AuthenticatedPrincipal principal, UUID applicationId) {
+    if (principal == null || !"REGISTRAR".equals(principal.role())) {
+      throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Role not permitted");
+    }
+    if (applicationId == null) {
+      throw notFound();
+    }
+    return applications.findById(applicationId).orElseThrow(EvidenceService::notFound);
   }
 
   private static EvidenceResponse response(ApplicationEvidence value) {

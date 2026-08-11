@@ -52,6 +52,7 @@ class PersistenceRestartTest extends PostgresIntegrationTest {
       userId = citizen.id();
       citizenCredential = citizenSession.sessionCredential();
       store.submit(citizen, applicationId, 0L, "restart-submit-key");
+      acceptAllEvidence(first, created.id());
       var approved = store.decide(registrar, applicationId, "approve", null);
       history = approved.history();
       verificationCode = (String) store.certificate(citizen, applicationId).get("verificationCode");
@@ -114,6 +115,14 @@ class PersistenceRestartTest extends PostgresIntegrationTest {
     }
     declarations.acceptAll(applicationId, owner.id(),
         com.automarriage.evidence.DeclarationType.required(), now);
+  }
+
+  private static void acceptAllEvidence(ConfigurableApplicationContext context, java.util.UUID applicationId) {
+    var evidence = context.getBean(com.automarriage.evidence.EvidenceRepository.class);
+    var now = Instant.now();
+    for (var type : com.automarriage.evidence.EvidenceType.values()) {
+      evidence.review(applicationId, type, com.automarriage.evidence.EvidenceStatus.ACCEPTED, null, 1, now);
+    }
   }
 
   private static ApplicationPayload completeApplication() {

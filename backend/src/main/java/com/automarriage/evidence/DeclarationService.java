@@ -33,6 +33,10 @@ public class DeclarationService {
         Instant.now(clock)).stream().map(DeclarationService::response).toList();
   }
 
+  public void invalidateAll(UUID applicationId) {
+    declarations.invalidateAll(applicationId);
+  }
+
   private com.automarriage.persistence.ApplicationRecord ownedApplication(
       AuthenticatedPrincipal principal, UUID applicationId) {
     if (principal == null || !"CITIZEN".equals(principal.role())) {

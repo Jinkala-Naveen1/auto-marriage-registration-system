@@ -31,6 +31,12 @@ public class JdbcEvidenceRepository implements EvidenceRepository {
   }
 
   @Override
+  public void lockApplication(UUID applicationId) {
+    jdbc.queryForList("select id from marriage_applications where id = ? for update", UUID.class,
+        applicationId);
+  }
+
+  @Override
   public List<ApplicationEvidence> findAll(UUID applicationId) {
     return jdbc.query(SELECT + "where application_id = ? order by evidence_type", this::evidence, applicationId);
   }

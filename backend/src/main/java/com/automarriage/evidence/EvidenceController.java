@@ -14,6 +14,7 @@ import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -21,7 +22,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/applications/{applicationId}")
+@RequestMapping("/api")
 public class EvidenceController {
   private final EvidenceService service;
   private final DeclarationService declarations;
@@ -34,14 +35,14 @@ public class EvidenceController {
     this.authentication = authentication;
   }
 
-  @GetMapping("/evidence")
+  @GetMapping("/applications/{applicationId}/evidence")
   @SecurityRequirement(name = "bearerAuth")
   @SecurityRequirement(name = "sessionCookie")
   List<EvidenceResponse> list(HttpServletRequest request, @PathVariable UUID applicationId) {
     return service.list(authentication.resolve(request), applicationId);
   }
 
-  @PutMapping("/evidence/{type}")
+  @PutMapping("/applications/{applicationId}/evidence/{type}")
   @ResponseStatus(HttpStatus.OK)
   @SecurityRequirement(name = "bearerAuth")
   @SecurityRequirement(name = "sessionCookie")
@@ -64,7 +65,7 @@ public class EvidenceController {
     return service.provide(authentication.resolve(request), applicationId, type, body);
   }
 
-  @PutMapping("/declarations")
+  @PutMapping("/applications/{applicationId}/declarations")
   @ResponseStatus(HttpStatus.OK)
   @SecurityRequirement(name = "bearerAuth")
   @SecurityRequirement(name = "sessionCookie")
@@ -84,5 +85,28 @@ public class EvidenceController {
       @PathVariable UUID applicationId,
       @RequestBody AcceptDeclarationsRequest body) {
     return declarations.acceptAll(authentication.resolve(request), applicationId, body);
+  }
+
+  @PostMapping("/registrar/applications/{applicationId}/evidence/{type}/review")
+  @ResponseStatus(HttpStatus.OK)
+  @SecurityRequirement(name = "bearerAuth")
+  @SecurityRequirement(name = "sessionCookie")
+  @Parameter(name = "X-CSRF-Token", in = ParameterIn.HEADER,
+      description = "Required for cookie-authenticated requests; not required for bearer-only requests.")
+  @ApiResponses({
+      @ApiResponse(responseCode = "200", description = "Evidence reviewed"),
+      @ApiResponse(responseCode = "400", description = "Invalid evidence review",
+          content = @Content(schema = @Schema(implementation = com.automarriage.api.ApiError.class))),
+      @ApiResponse(responseCode = "401", description = "Authentication required"),
+      @ApiResponse(responseCode = "403", description = "Registrar role and CSRF required"),
+      @ApiResponse(responseCode = "404", description = "Application not found"),
+      @ApiResponse(responseCode = "409", description = "Stale evidence version or application state conflict")
+  })
+  EvidenceResponse review(
+      HttpServletRequest request,
+      @PathVariable UUID applicationId,
+      @PathVariable EvidenceType type,
+      @RequestBody ReviewEvidenceRequest body) {
+    return service.review(authentication.resolve(request), applicationId, type, body);
   }
 }

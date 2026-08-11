@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.UUID;
 
 public interface EvidenceRepository {
+  void lockApplication(UUID applicationId);
+
   List<ApplicationEvidence> findAll(UUID applicationId);
 
   ApplicationEvidence provide(UUID applicationId, EvidenceType type, String filename, String reference,
