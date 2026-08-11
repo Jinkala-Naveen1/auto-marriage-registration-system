@@ -19,10 +19,13 @@ public record ApplicationEvidence(
     Objects.requireNonNull(id, "id");
     Objects.requireNonNull(applicationId, "applicationId");
     Objects.requireNonNull(type, "type");
-    Objects.requireNonNull(originalFilename, "originalFilename");
+    originalFilename = EvidencePolicy.safeFilename(originalFilename);
     Objects.requireNonNull(reference, "reference");
     Objects.requireNonNull(status, "status");
     Objects.requireNonNull(createdAt, "createdAt");
     Objects.requireNonNull(updatedAt, "updatedAt");
+    if (version <= 0) {
+      throw new IllegalArgumentException("version must be positive");
+    }
   }
 }

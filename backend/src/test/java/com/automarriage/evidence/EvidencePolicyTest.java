@@ -33,6 +33,14 @@ class EvidencePolicyTest {
   }
 
   @Test
+  void requiredChecklistsAreImmutable() {
+    assertThatThrownBy(() -> EvidenceType.required().remove(BRIDE_IDENTITY))
+        .isInstanceOf(UnsupportedOperationException.class);
+    assertThatThrownBy(() -> DeclarationType.required().remove(INFORMATION_ACCURATE))
+        .isInstanceOf(UnsupportedOperationException.class);
+  }
+
+  @Test
   void filenameRejectsPathsUrlsAndUnsupportedCharacters() {
     assertInvalidFilename("../passport.pdf");
     assertInvalidFilename("https://files.example/id.pdf");
@@ -46,6 +54,19 @@ class EvidencePolicyTest {
     assertThat(policy.safeFilename("  Bride-ID 2026.pdf  ")).isEqualTo("Bride-ID 2026.pdf");
     assertInvalidFilename("   ");
     assertInvalidFilename("a".repeat(121));
+  }
+
+  @Test
+  void filenameRejectsLongUnpaddedBase64LikePayloads() {
+    assertInvalidFilename("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ");
+  }
+
+  @Test
+  void evidenceConstructionRejectsUnsafeFilenameMetadata() {
+    assertInvalidEvidenceFilename("../passport.pdf");
+    assertInvalidEvidenceFilename("https://files.example/id.pdf");
+    assertInvalidEvidenceFilename("data:application/pdf;base64,SGVsbG8");
+    assertInvalidEvidenceFilename("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ");
   }
 
   @Test
@@ -83,11 +104,23 @@ class EvidencePolicyTest {
   @Test
   void evidenceRecordsRejectMissingRequiredIdentifiers() {
     assertThatThrownBy(() -> new ApplicationEvidence(null, UUID.randomUUID(), BRIDE_IDENTITY,
-        "document.pdf", "reference", PROVIDED, null, 0, NOW, NOW))
+        "document.pdf", "reference", PROVIDED, null, 1, NOW, NOW))
         .isInstanceOf(NullPointerException.class);
     assertThatThrownBy(() -> new ApplicationDeclaration(null, INFORMATION_ACCURATE,
-        UUID.randomUUID(), NOW, 0))
+        UUID.randomUUID(), NOW, 1))
         .isInstanceOf(NullPointerException.class);
+  }
+
+  @Test
+  void evidenceRecordsRequirePositiveVersions() {
+    assertThatThrownBy(() -> evidence("document.pdf", 0))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> evidence("document.pdf", -1))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> new ApplicationDeclaration(UUID.randomUUID(), INFORMATION_ACCURATE,
+        UUID.randomUUID(), NOW, 0)).isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> new ApplicationDeclaration(UUID.randomUUID(), INFORMATION_ACCURATE,
+        UUID.randomUUID(), NOW, -1)).isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test
@@ -103,11 +136,22 @@ class EvidencePolicyTest {
         .extracting("code").isEqualTo("EVIDENCE_METADATA_INVALID");
   }
 
+  private void assertInvalidEvidenceFilename(String filename) {
+    assertThatThrownBy(() -> evidence(filename, 1))
+        .isInstanceOf(EvidenceException.class)
+        .extracting("code").isEqualTo("EVIDENCE_METADATA_INVALID");
+  }
+
   private List<ApplicationEvidence> completeEvidence(EvidenceStatus status) {
     var applicationId = UUID.fromString("00000000-0000-0000-0000-000000000001");
     return EvidenceType.required().stream()
         .map(type -> new ApplicationEvidence(UUID.randomUUID(), applicationId, type,
             "document.pdf", "reference", status, null, 1, NOW, NOW))
         .toList();
+  }
+
+  private ApplicationEvidence evidence(String filename, long version) {
+    return new ApplicationEvidence(UUID.randomUUID(), UUID.randomUUID(), BRIDE_IDENTITY,
+        filename, "reference", PROVIDED, null, version, NOW, NOW);
   }
 }

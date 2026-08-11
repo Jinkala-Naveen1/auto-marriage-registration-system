@@ -9,14 +9,15 @@ import java.util.regex.Pattern;
 public final class EvidencePolicy {
   private static final Pattern SAFE_FILENAME =
       Pattern.compile("[A-Za-z0-9][A-Za-z0-9._() -]{0,119}");
+  private static final Pattern BASE64_LIKE_PAYLOAD = Pattern.compile("[A-Za-z0-9_-]+");
 
-  public String safeFilename(String filename) {
+  public static String safeFilename(String filename) {
     if (filename == null) {
       throw invalidFilename();
     }
 
     var trimmed = filename.trim();
-    if (!SAFE_FILENAME.matcher(trimmed).matches()) {
+    if (!SAFE_FILENAME.matcher(trimmed).matches() || looksLikeBase64Payload(trimmed)) {
       throw invalidFilename();
     }
     return trimmed;
@@ -50,7 +51,14 @@ public final class EvidencePolicy {
     }
   }
 
-  private EvidenceException invalidFilename() {
+  private static boolean looksLikeBase64Payload(String filename) {
+    return filename.length() >= 32
+        && filename.indexOf('.') < 0
+        && filename.indexOf(' ') < 0
+        && BASE64_LIKE_PAYLOAD.matcher(filename).matches();
+  }
+
+  private static EvidenceException invalidFilename() {
     return new EvidenceException("EVIDENCE_METADATA_INVALID", "Evidence filename is invalid");
   }
 

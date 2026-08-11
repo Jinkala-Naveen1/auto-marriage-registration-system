@@ -15,5 +15,8 @@ public record ApplicationDeclaration(
     Objects.requireNonNull(type, "type");
     Objects.requireNonNull(acceptedBy, "acceptedBy");
     Objects.requireNonNull(acceptedAt, "acceptedAt");
+    if (version <= 0) {
+      throw new IllegalArgumentException("version must be positive");
+    }
   }
 }
