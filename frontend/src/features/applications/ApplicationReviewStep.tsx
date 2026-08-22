@@ -1,5 +1,5 @@
 import { Alert, Button, Checkbox, FormControlLabel, Paper, Stack, Typography } from '@mui/material'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { EVIDENCE_TYPES, type ApplicationService, type CitizenApplication } from '../../api/applicationModels'
 import type { WizardStep } from '../../api/applicationModels'
@@ -19,15 +19,23 @@ export function ApplicationReviewStep({ application, applications, onPrevious, o
 }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
-  const evidence = useQuery({ queryKey: ['application-evidence', application.id], queryFn: ({ signal }) => applications.listEvidence(application.id, signal) })
+  const evidence = useQuery({ queryKey: ['application-evidence', application.id], queryFn: async ({ signal }) => {
+    try { return await applications.listEvidence(application.id, signal) }
+    catch (error) {
+      if (error instanceof BackendServiceError && error.status === 401) onUnauthenticated()
+      throw error
+    }
+  } })
   const [accurate, setAccurate] = useState(false)
   const [consent, setConsent] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [failure, setFailure] = useState<string>()
   const [violations, setViolations] = useState<string[]>([])
+  const violationsRef = useRef<HTMLDivElement>(null)
   const submitKey = useRef(`wizard-${crypto.randomUUID()}`)
   const draftReady = finalDraftSchema.safeParse(application.draft).success
   const evidenceReady = EVIDENCE_TYPES.every((type) => evidence.data?.some((item) => item.type === type))
+  useEffect(() => { if (violations.length > 0) violationsRef.current?.focus() }, [violations])
   const saveEvidence = async (type: (typeof EVIDENCE_TYPES)[number], filename: string, version: number) => {
     let saved
     try { saved = await applications.provideEvidence(application.id, type, filename, version) }
@@ -74,12 +82,13 @@ export function ApplicationReviewStep({ application, applications, onPrevious, o
       <FormControlLabel control={<Checkbox checked={consent} onChange={(_, value) => setConsent(value)} />} label={t('consentDeclaration')} />
     </Stack></Paper>
     {failure && <Alert severity="error">{failure}</Alert>}
-    {violations.length > 0 && <Alert severity="error" tabIndex={-1}>
+    {violations.length > 0 && <Alert severity="error" tabIndex={-1} ref={violationsRef}>
       <Typography component="h2" variant="h6">{t('itemsToCorrect')}</Typography>
       <Stack component="ul" sx={{ m: 0 }}>
         {violations.map((field) => {
           const target: WizardStep = field.startsWith('bride') ? 'bride' : field.startsWith('groom') ? 'groom' : field.startsWith('marriage') ? 'marriage' : field.startsWith('witness') ? 'witnesses' : 'application'
-          return <li key={field}><Button onClick={() => onGoToStep(target)}>{field}</Button></li>
+          const label = target === 'bride' ? t('wizardBride') : target === 'groom' ? t('wizardGroom') : target === 'marriage' ? t('wizardMarriage') : target === 'witnesses' ? t('wizardWitnesses') : t('wizardApplication')
+          return <li key={field}><Button onClick={() => onGoToStep(target)}>{label}</Button></li>
         })}
       </Stack>
     </Alert>}

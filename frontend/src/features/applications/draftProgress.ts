@@ -2,11 +2,13 @@ import type { CitizenDraft, WizardStep } from '../../api/applicationModels'
 import type { components } from '../../api/generated/schema'
 
 type Section = NonNullable<components['schemas']['DraftProgress']['currentStep']>
-const SECTION_BY_STEP: Record<Exclude<WizardStep, 'review'>, Section> = {
+type EditableStep = Exclude<WizardStep, 'review'>
+type CompletedSection = Exclude<Section, 'REVIEW'>
+const SECTION_BY_STEP: Record<EditableStep, CompletedSection> = {
   application: 'APPLICATION', bride: 'BRIDE', groom: 'GROOM', marriage: 'MARRIAGE', witnesses: 'WITNESSES',
 }
-const STEP_BY_SECTION: Record<Section, Exclude<WizardStep, 'review'>> = {
-  APPLICATION: 'application', BRIDE: 'bride', GROOM: 'groom', MARRIAGE: 'marriage', WITNESSES: 'witnesses',
+const STEP_BY_SECTION: Record<Section, WizardStep> = {
+  APPLICATION: 'application', BRIDE: 'bride', GROOM: 'groom', MARRIAGE: 'marriage', WITNESSES: 'witnesses', REVIEW: 'review',
 }
 const ORDER: WizardStep[] = ['application', 'bride', 'groom', 'marriage', 'witnesses', 'review']
 
@@ -47,7 +49,7 @@ export function mergeStep(draft: CitizenDraft, step: Exclude<WizardStep, 'review
   const completed = new Set(draft.progress?.completedSections ?? [])
   completed.add(section)
   const following = nextStep(step)
-  const currentStep = following === 'review' ? 'WITNESSES' : SECTION_BY_STEP[following]
+  const currentStep: Section = following === 'review' ? 'REVIEW' : SECTION_BY_STEP[following]
   return {
     ...draft,
     [step]: values,

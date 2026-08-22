@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { AppProviders } from '../../app/providers/AppProviders'
@@ -40,6 +40,24 @@ test('links submission readiness violations back to the affected step', async ()
   await user.click(await screen.findByLabelText(/information is accurate/i))
   await user.click(screen.getByLabelText(/both parties consent/i))
   await user.click(screen.getByRole('button', { name: /submit application/i }))
-  await user.click(await screen.findByRole('button', { name: 'bride.legalName' }))
+  const summary = await screen.findByRole('heading', { name: /items to correct/i })
+  expect(summary.closest('[role="alert"]')).toHaveFocus()
+  expect(screen.queryByText('bride.legalName')).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: /bride details/i }))
   expect(onGoToStep).toHaveBeenCalledWith('bride')
 })
+
+test('notifies the session boundary when evidence loading returns unauthorized', async () => {
+  const applications = serviceWithEvidenceFailure(new BackendServiceError({ status: 401 }))
+  const onUnauthenticated = vi.fn()
+  render(<AppProviders><ApplicationReviewStep application={{ ...application, id: 'auth-app' }} applications={applications} onPrevious={vi.fn()} onSubmitted={vi.fn()} onUnauthenticated={onUnauthenticated} /></AppProviders>)
+  await waitFor(() => expect(onUnauthenticated).toHaveBeenCalled())
+})
+
+function serviceWithEvidenceFailure(error: Error): ApplicationService {
+  return {
+    createDraft: vi.fn(), getDraft: vi.fn(), updateDraft: vi.fn(),
+    listEvidence: vi.fn(async () => { throw error }), provideEvidence: vi.fn(),
+    acceptDeclarations: vi.fn(), submit: vi.fn(),
+  }
+}

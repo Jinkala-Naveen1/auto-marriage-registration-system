@@ -6,6 +6,7 @@ import { AppProviders } from '../../app/providers/AppProviders'
 import type { ApplicationService, CitizenApplication } from '../../api/applicationModels'
 import { completeDraft } from './applicationTestFixtures'
 import { ApplicationWizardPage } from './ApplicationWizardPage'
+import { BackendServiceError } from '../../api/http/apiClient'
 
 const application: CitizenApplication = {
   id: '00000000-0000-0000-0000-000000000042', applicationNumber: 'MAR-42', status: 'DRAFT',
@@ -22,10 +23,10 @@ function service(overrides: Partial<ApplicationService> = {}): ApplicationServic
 
 function Location() { return <output data-testid="location">{useLocation().pathname}</output> }
 
-function renderWizard(initial: string, applications: ApplicationService) {
+function renderWizard(initial: string, applications: ApplicationService, onUnauthenticated = vi.fn()) {
   return render(<StrictMode><AppProviders><MemoryRouter initialEntries={[initial]}><Routes>
     <Route path="citizen/applications/new" element={<ApplicationWizardPage applications={applications} mode="new" />} />
-    <Route path="citizen/applications/:applicationId/edit/:step" element={<><ApplicationWizardPage applications={applications} mode="edit" /><Location /></>} />
+    <Route path="citizen/applications/:applicationId/edit/:step" element={<><ApplicationWizardPage applications={applications} mode="edit" onUnauthenticated={onUnauthenticated} /><Location /></>} />
   </Routes></MemoryRouter></AppProviders></StrictMode>)
 }
 
@@ -50,5 +51,13 @@ describe('application wizard routing', () => {
     const applications = service()
     renderWizard('/citizen/applications/00000000-0000-0000-0000-000000000042/edit/unknown', applications)
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/edit/witnesses'))
+  })
+
+  test('notifies the session boundary when loading a draft returns unauthorized', async () => {
+    const onUnauthenticated = vi.fn()
+    renderWizard('/citizen/applications/00000000-0000-0000-0000-000000000099/edit/application', service({
+      getDraft: vi.fn(async () => { throw new BackendServiceError({ status: 401 }) }),
+    }), onUnauthenticated)
+    await waitFor(() => expect(onUnauthenticated).toHaveBeenCalled())
   })
 })

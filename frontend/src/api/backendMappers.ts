@@ -34,6 +34,7 @@ function mapCurrentStep(step?: string): CitizenApplicationSummary['currentStep']
     case 'GROOM': return 'groom'
     case 'MARRIAGE': return 'marriage'
     case 'WITNESSES': return 'witnesses'
+    case 'REVIEW': return 'review'
     default: return undefined
   }
 }

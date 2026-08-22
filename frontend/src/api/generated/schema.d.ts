@@ -356,7 +356,7 @@ export interface components {
         };
         DraftProgress: {
             /** @enum {string} */
-            currentStep?: "APPLICATION" | "BRIDE" | "GROOM" | "MARRIAGE" | "WITNESSES";
+            currentStep?: "APPLICATION" | "BRIDE" | "GROOM" | "MARRIAGE" | "WITNESSES" | "REVIEW";
             completedSections?: ("APPLICATION" | "BRIDE" | "GROOM" | "MARRIAGE" | "WITNESSES")[];
         };
         IdentityMetadataDraft: {

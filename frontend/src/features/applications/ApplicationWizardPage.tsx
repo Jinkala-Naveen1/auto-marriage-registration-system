@@ -24,7 +24,13 @@ export function ApplicationWizardPage({ applications, mode, onUnauthenticated = 
   const [conflict, setConflict] = useState(false)
   const draft = useQuery({
     queryKey: ['citizen-application', params.applicationId],
-    queryFn: ({ signal }) => applications.getDraft(params.applicationId!, signal),
+    queryFn: async ({ signal }) => {
+      try { return await applications.getDraft(params.applicationId!, signal) }
+      catch (error) {
+        if (error instanceof BackendServiceError && error.status === 401) onUnauthenticated()
+        throw error
+      }
+    },
     enabled: mode === 'edit' && Boolean(params.applicationId), retry: 1,
   })
   const enterCreatedDraft = useCallback((application: Awaited<ReturnType<ApplicationService['createDraft']>>) => {

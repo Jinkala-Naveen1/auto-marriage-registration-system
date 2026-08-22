@@ -28,6 +28,11 @@ describe('mapApplicationSummary', () => {
       .toMatchObject({ status: 'unknown', nextAction: 'unknown' })
   })
 
+  test('maps a completed draft to the review resume step', () => {
+    expect(mapApplicationSummary({ id: 'id', applicationNumber: 'MAR-3', status: 'DRAFT', updatedAt: '2026-08-22T09:00:00Z', nextAction: 'CONTINUE_EDITING', currentStep: 'REVIEW', version: 1 }))
+      .toMatchObject({ currentStep: 'review' })
+  })
+
   test('rejects missing identity and malformed dates', () => {
     expect(() => mapApplicationSummary({ applicationNumber: 'MAR-2', updatedAt: 'invalid' } as never))
       .toThrow('Backend request failed')
