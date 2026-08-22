@@ -7,6 +7,8 @@ import { emptyDraft, mergeStep, nextStep, previousStep, safeStep } from './draft
 import { ApplicationWizardLayout } from './ApplicationWizardLayout'
 import { ApplicationDetailsStep } from './ApplicationDetailsStep'
 import { PartyDetailsStep } from './PartyDetailsStep'
+import { MarriageDetailsStep } from './MarriageDetailsStep'
+import { WitnessesStep } from './WitnessesStep'
 
 export function ApplicationWizardPage({ applications, mode }: { applications: ApplicationService; mode: 'new' | 'edit' }) {
   const navigate = useNavigate()
@@ -50,6 +52,8 @@ export function ApplicationWizardPage({ applications, mode }: { applications: Ap
     {draft.data && step === 'application' && <ApplicationDetailsStep value={draft.data.draft.application ?? {}} onSave={save} />}
     {draft.data && step === 'bride' && <PartyDetailsStep party="bride" value={draft.data.draft.bride ?? { legalName: '' }} onSave={save} onPrevious={previous} />}
     {draft.data && step === 'groom' && <PartyDetailsStep party="groom" value={draft.data.draft.groom ?? { legalName: '' }} onSave={save} onPrevious={previous} />}
-    {draft.data && !['application', 'bride', 'groom'].includes(step) && <Alert severity="info">Draft {draft.data.applicationNumber} loaded. Continue this step.</Alert>}
+    {draft.data && step === 'marriage' && <MarriageDetailsStep value={draft.data.draft.marriage ?? {}} onSave={save} onPrevious={previous} />}
+    {draft.data && step === 'witnesses' && <WitnessesStep value={draft.data.draft.witnesses ?? []} onSave={save} onPrevious={previous} />}
+    {draft.data && step === 'review' && <Alert severity="info">Draft {draft.data.applicationNumber} loaded. Continue this step.</Alert>}
   </ApplicationWizardLayout>
 }
