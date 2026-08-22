@@ -26,7 +26,7 @@ git diff --check
 
 ## Observed result
 
-On 2026-08-22, PostgreSQL 17 verification completed with **148 backend tests**, **54 frontend
+On 2026-08-22, PostgreSQL 17 verification completed with **148 backend tests**, **61 frontend
 tests across 18 files**, **8 deterministic Playwright cases**, and **1 live Playwright
 integration journey**; all reported zero failures. API drift, TypeScript, lint, production build,
 Compose validation, and diff checks also exited successfully.

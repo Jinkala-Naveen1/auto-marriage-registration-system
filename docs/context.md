@@ -102,7 +102,7 @@ None. `dev-003-citizen-application-drafts`, `dev-004-submission-lifecycle`,
 | Dev (`dev-005`) | Completed; `specs/dev-005-secure-auth-sessions/test-plan-dev.md` maps every authentication production type to PostgreSQL-backed tests. Full verification reports 141 tests with zero failures and zero errors. |
 | QA | Not selected for `dev-002`. |
 | Frontend Dev | Completed for `frontend-01`; 9 Vitest files/15 tests plus 8 Playwright functional/visual cases passed. |
-| Dev (`dev-006`) | Completed; 148 backend tests, 18 frontend files/54 tests, 8 deterministic Playwright cases, and 1 live integration journey passed. |
+| Dev (`dev-006`) | Completed; 148 backend tests, 18 frontend files/61 tests, 8 deterministic Playwright cases, and 1 live integration journey passed. |
 | Frontend QA | All 15 active frontend ACs map to 25 QA cases; automated browser/accessibility evidence exists, while manual screen-reader and government Telugu-copy approval remain external activities. |
 
 ## SDLC entry points
