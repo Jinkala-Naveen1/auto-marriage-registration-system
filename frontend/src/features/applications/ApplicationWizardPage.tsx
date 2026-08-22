@@ -87,6 +87,6 @@ export function ApplicationWizardPage({ applications, mode, onUnauthenticated = 
     {draft.data && step === 'marriage' && <MarriageDetailsStep value={draft.data.draft.marriage ?? {}} onSave={save} onPrevious={previous} />}
     {draft.data && step === 'witnesses' && <WitnessesStep value={draft.data.draft.witnesses ?? []} onSave={save} onPrevious={previous} />}
     {draft.data && step === 'review' && <ApplicationReviewStep application={draft.data} applications={applications} onPrevious={previous} onUnauthenticated={onUnauthenticated} onReload={() => void draft.refetch()} onGoToStep={(target) => navigate(`/citizen/applications/${draft.data.id}/edit/${target}`)}
-      onSubmitted={() => navigate('/citizen/dashboard', { replace: true, state: { submitted: true } })} />}
+      onSubmitted={(submitted) => navigate(`/citizen/applications/${submitted.id}/status`, { replace: true, state: { submitted: true } })} />}
   </ApplicationWizardLayout>
 }

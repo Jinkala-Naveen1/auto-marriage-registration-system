@@ -15,7 +15,7 @@ const application: CitizenApplication = {
 
 function service(overrides: Partial<ApplicationService> = {}): ApplicationService {
   return {
-    createDraft: vi.fn(async () => application), getDraft: vi.fn(async () => application),
+    createDraft: vi.fn(async () => application), getDraft: vi.fn(async () => application), getStatus: vi.fn(),
     updateDraft: vi.fn(async () => application), listEvidence: vi.fn(async () => []),
     provideEvidence: vi.fn(), acceptDeclarations: vi.fn(), submit: vi.fn(), ...overrides,
   }

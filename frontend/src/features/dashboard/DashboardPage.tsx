@@ -69,6 +69,10 @@ export function DashboardPage({ services, onLogout, onUnauthenticated }: { servi
             <Button component={Link} to={`/citizen/applications/${item.applicationId}/edit/${item.currentStep ?? 'application'}`} sx={{ alignSelf: 'flex-start' }}>
               {t(actionKeys[item.nextAction])}
             </Button>}
+          {(item.nextAction === 'wait' || item.nextAction === 'view-certificate') &&
+            <Button component={Link} to={`/citizen/applications/${item.applicationId}/status`} sx={{ alignSelf: 'flex-start' }}>
+              {t('trackApplication')}
+            </Button>}
         </Stack></CardContent>
       </Card>)}
     </Stack>}
