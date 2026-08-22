@@ -8,6 +8,8 @@ import com.automarriage.draft.ApplicationDraft;
 import com.automarriage.draft.ApplicationPayload;
 import com.automarriage.draft.DraftValidationException;
 import com.automarriage.draft.DraftValidationService;
+import com.automarriage.evidence.DeclarationService;
+import com.automarriage.evidence.EvidenceService;
 import com.automarriage.lifecycle.ApplicationLifecycle;
 import com.automarriage.persistence.ApplicationRecord;
 import com.automarriage.persistence.ApplicationRepository;
@@ -40,6 +42,8 @@ class Store {
   final DraftValidationService draftValidation;
   final SubmissionService submissionService;
   final ApplicationLifecycle lifecycle;
+  final EvidenceService evidenceService;
+  final DeclarationService declarationService;
 
   @Autowired
   Store(
@@ -48,13 +52,17 @@ class Store {
       CertificateRepository certificateRepository,
       DraftValidationService draftValidation,
       SubmissionService submissionService,
-      ApplicationLifecycle lifecycle) {
+      ApplicationLifecycle lifecycle,
+      EvidenceService evidenceService,
+      DeclarationService declarationService) {
     this.users = users;
     this.applicationRepository = applicationRepository;
     this.certificateRepository = certificateRepository;
     this.draftValidation = draftValidation;
     this.submissionService = submissionService;
     this.lifecycle = lifecycle;
+    this.evidenceService = evidenceService;
+    this.declarationService = declarationService;
     users.seedRegistrar("9000000000");
   }
 
@@ -63,7 +71,7 @@ class Store {
       ApplicationRepository applicationRepository,
       CertificateRepository certificateRepository) {
     this(users, applicationRepository, certificateRepository,
-        new DraftValidationService(Clock.systemUTC()), null, new ApplicationLifecycle());
+        new DraftValidationService(Clock.systemUTC()), null, new ApplicationLifecycle(), null, null);
   }
 
   User user(AuthenticatedPrincipal principal) {
@@ -134,6 +142,8 @@ class Store {
       case "request-correction" -> {
         if (reason == null || reason.isBlank()) bad("Correction reason is required");
         lifecycle.requireAllowed(app.status(), "CORRECTION_REQUESTED", registrar.role());
+        evidenceService.requireCorrectionReady(app.id());
+        declarationService.invalidateAll(app.id());
         app = transitionRecord(app, app.status(), "CORRECTION_REQUESTED", reason, registrar);
       }
       case "reject" -> {
@@ -143,6 +153,7 @@ class Store {
       }
       case "approve" -> {
         lifecycle.requireAllowed(app.status(), "APPROVED", registrar.role());
+        evidenceService.requireApprovalReady(app.id());
         app = transitionRecord(
             app, app.status(), "APPROVED", "Approved for draft certificate", registrar);
         certificateRepository.createDraft(app.id());

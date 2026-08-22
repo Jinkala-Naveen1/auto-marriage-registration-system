@@ -46,11 +46,13 @@ class PersistenceRestartTest extends PostgresIntegrationTest {
 
       var owner = first.getBean(UserRepository.class).findById(java.util.UUID.fromString(citizen.id())).orElseThrow();
       var created = first.getBean(ApplicationRepository.class).create(owner, completeApplication(), Instant.now());
+      prepareSubmissionRequirements(first, owner, created.id());
       applicationId = created.id().toString();
       applicationNumber = created.applicationNumber();
       userId = citizen.id();
       citizenCredential = citizenSession.sessionCredential();
       store.submit(citizen, applicationId, 0L, "restart-submit-key");
+      acceptAllEvidence(first, created.id());
       var approved = store.decide(registrar, applicationId, "approve", null);
       history = approved.history();
       verificationCode = (String) store.certificate(citizen, applicationId).get("verificationCode");
@@ -72,6 +74,11 @@ class PersistenceRestartTest extends PostgresIntegrationTest {
       assertThat(store.verify(verificationCode))
           .containsEntry("applicationId", applicationId)
           .containsEntry("verificationCode", verificationCode);
+      assertThat(second.getBean(com.automarriage.evidence.EvidenceRepository.class)
+          .findAll(java.util.UUID.fromString(applicationId))).hasSize(6)
+          .allMatch(item -> item.status() == com.automarriage.evidence.EvidenceStatus.ACCEPTED);
+      assertThat(second.getBean(com.automarriage.evidence.DeclarationRepository.class)
+          .findAll(java.util.UUID.fromString(applicationId))).hasSize(2);
     }
   }
 
@@ -98,6 +105,29 @@ class PersistenceRestartTest extends PostgresIntegrationTest {
     var jdbc = context.getBean(org.springframework.jdbc.core.JdbcTemplate.class);
     jdbc.update("delete from auth_sessions");
     jdbc.update("delete from otp_challenges");
+  }
+
+  private static void prepareSubmissionRequirements(
+      ConfigurableApplicationContext context,
+      com.automarriage.persistence.UserRecord owner,
+      java.util.UUID applicationId) {
+    var evidence = context.getBean(com.automarriage.evidence.EvidenceRepository.class);
+    var declarations = context.getBean(com.automarriage.evidence.DeclarationRepository.class);
+    var now = Instant.now();
+    for (var type : com.automarriage.evidence.EvidenceType.values()) {
+      evidence.provide(applicationId, type, type.name().toLowerCase() + ".pdf",
+          "restart-reference-" + type.name(), 0, now);
+    }
+    declarations.acceptAll(applicationId, owner.id(),
+        com.automarriage.evidence.DeclarationType.required(), now);
+  }
+
+  private static void acceptAllEvidence(ConfigurableApplicationContext context, java.util.UUID applicationId) {
+    var evidence = context.getBean(com.automarriage.evidence.EvidenceRepository.class);
+    var now = Instant.now();
+    for (var type : com.automarriage.evidence.EvidenceType.values()) {
+      evidence.review(applicationId, type, com.automarriage.evidence.EvidenceStatus.ACCEPTED, null, 1, now);
+    }
   }
 
   private static ApplicationPayload completeApplication() {

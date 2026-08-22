@@ -105,6 +105,7 @@ class EndToEndApiTest extends PostgresIntegrationTest {
     jdbc.update(
         "insert into marriage_applications (id, application_number, owner_id, status, payload, version, created_at, updated_at) values (?, ?, ?, 'DRAFT', cast(? as jsonb), 0, ?, ?)",
         id, "MAR-1998", citizen.userId(), legacy, Timestamp.from(now), Timestamp.from(now));
+    prepareSubmissionRequirements(citizen.authorization(), id);
 
     mockMvc.perform(post("/api/applications/{id}/submit", id)
             .header(HttpHeaders.AUTHORIZATION, citizen.authorization())
@@ -123,6 +124,22 @@ class EndToEndApiTest extends PostgresIntegrationTest {
         .andReturn().getResponse().getContentAsString();
     var json = objectMapper.readTree(response);
     return new Login("Bearer " + json.path("token").textValue(), UUID.fromString(json.path("userId").textValue()));
+  }
+
+  private void prepareSubmissionRequirements(String authorization, UUID id) throws Exception {
+    for (var type : com.automarriage.evidence.EvidenceType.values()) {
+      mockMvc.perform(put("/api/applications/{id}/evidence/{type}", id, type)
+              .header(HttpHeaders.AUTHORIZATION, authorization)
+              .contentType(APPLICATION_JSON)
+              .content("{\"originalFilename\":\"" + type.name().toLowerCase()
+                  + ".pdf\",\"expectedVersion\":0}"))
+          .andExpect(status().isOk());
+    }
+    mockMvc.perform(put("/api/applications/{id}/declarations", id)
+            .header(HttpHeaders.AUTHORIZATION, authorization)
+            .contentType(APPLICATION_JSON)
+            .content("{\"acceptedDeclarations\":[\"INFORMATION_ACCURATE\",\"BOTH_PARTIES_CONSENT\"]}"))
+        .andExpect(status().isOk());
   }
 
   private record Login(String authorization, UUID userId) {}

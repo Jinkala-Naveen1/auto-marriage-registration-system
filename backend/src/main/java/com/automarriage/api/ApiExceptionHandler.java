@@ -3,6 +3,8 @@ package com.automarriage.api;
 import com.automarriage.auth.AuthenticationException;
 import com.automarriage.draft.DraftSchemaCompatibilityException;
 import com.automarriage.draft.DraftValidationException;
+import com.automarriage.evidence.EvidenceException;
+import com.automarriage.evidence.EvidenceType;
 import com.automarriage.lifecycle.InvalidLifecycleTransitionException;
 import com.automarriage.persistence.StaleApplicationVersionException;
 import com.automarriage.submission.IdempotencyKeyReusedException;
@@ -66,6 +68,15 @@ public class ApiExceptionHandler {
         .body(new ApiError("STALE_APPLICATION_VERSION", exception.getMessage()));
   }
 
+  @ExceptionHandler(EvidenceException.class)
+  ResponseEntity<ApiError> evidence(EvidenceException exception) {
+    HttpStatus status = switch (exception.code()) {
+      case "STALE_EVIDENCE_VERSION", "APPLICATION_STATE_CONFLICT" -> HttpStatus.CONFLICT;
+      default -> HttpStatus.BAD_REQUEST;
+    };
+    return ResponseEntity.status(status).body(new ApiError(exception.code(), exception.getMessage()));
+  }
+
   @ExceptionHandler(DraftValidationException.class)
   ResponseEntity<ApiError> validation(DraftValidationException exception) {
     var errors = exception.violations().stream()
@@ -83,6 +94,12 @@ public class ApiExceptionHandler {
 
   @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
   ResponseEntity<ApiError> unreadable(Exception exception, HttpServletRequest request) {
+    if (exception instanceof MethodArgumentTypeMismatchException mismatch
+        && mismatch.getRequiredType() == EvidenceType.class
+        && request.getRequestURI().contains("/evidence/")) {
+      return ResponseEntity.badRequest()
+          .body(new ApiError("EVIDENCE_TYPE_INVALID", "Evidence type is invalid"));
+    }
     boolean authenticationRequest = request.getRequestURI().startsWith("/api/auth/");
     return ResponseEntity.badRequest().body(new ApiError(
         authenticationRequest ? "INVALID_AUTH_REQUEST" : "INVALID_REQUEST",

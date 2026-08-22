@@ -9,9 +9,14 @@ import com.automarriage.draft.ApplicationPayload;
 import com.automarriage.draft.MarriageDetailsDraft;
 import com.automarriage.draft.PartyDraft;
 import com.automarriage.draft.WitnessDraft;
+import com.automarriage.evidence.DeclarationType;
+import com.automarriage.evidence.EvidenceType;
 import com.automarriage.persistence.JdbcApplicationRepository;
+import com.automarriage.persistence.JdbcDeclarationRepository;
+import com.automarriage.persistence.JdbcEvidenceRepository;
 import com.automarriage.persistence.JdbcIdempotencyRepository;
 import com.automarriage.persistence.JdbcUserRepository;
+import com.automarriage.persistence.UserRecord;
 import com.automarriage.persistence.StaleApplicationVersionException;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -33,6 +38,8 @@ import org.springframework.web.server.ResponseStatusException;
 class SubmissionServiceTest extends PostgresIntegrationTest {
   @Autowired SubmissionService service;
   @Autowired JdbcApplicationRepository applications;
+  @Autowired JdbcEvidenceRepository evidence;
+  @Autowired JdbcDeclarationRepository declarations;
   @Autowired JdbcIdempotencyRepository idempotency;
   @Autowired JdbcUserRepository users;
   @Autowired JdbcTemplate jdbc;
@@ -49,6 +56,7 @@ class SubmissionServiceTest extends PostgresIntegrationTest {
   void readyDraftTransitionsOnceAndIdenticalReplayReturnsStoredResponse() {
     var owner = users.findOrCreateCitizen("9876543271");
     var application = applications.create(owner, readyPayload(), now());
+    prepareSubmissionRequirements(owner, application.id());
 
     var first = service.submit(owner, application.id(), 0L, "submit-key-101");
     var replay = service.submit(owner, application.id(), 0L, "submit-key-101");
@@ -63,6 +71,7 @@ class SubmissionServiceTest extends PostgresIntegrationTest {
   void sameKeyWithDifferentVersionIsRejected() {
     var owner = users.findOrCreateCitizen("9876543272");
     var application = applications.create(owner, readyPayload(), now());
+    prepareSubmissionRequirements(owner, application.id());
     service.submit(owner, application.id(), 0L, "submit-key-102");
 
     assertThatThrownBy(() -> service.submit(owner, application.id(), 1L, "submit-key-102"))
@@ -99,6 +108,7 @@ class SubmissionServiceTest extends PostgresIntegrationTest {
   void simultaneousRequestsWithTheSameKeyReturnOneCanonicalResponse() throws Exception {
     var owner = users.findOrCreateCitizen("9876543276");
     var application = applications.create(owner, readyPayload(), now());
+    prepareSubmissionRequirements(owner, application.id());
     var start = new CountDownLatch(1);
     try (var executor = Executors.newFixedThreadPool(2)) {
       var first = executor.submit(() -> {
@@ -120,6 +130,7 @@ class SubmissionServiceTest extends PostgresIntegrationTest {
   void simultaneousRequestsWithDifferentKeysProduceOneStaleVersion() throws Exception {
     var owner = users.findOrCreateCitizen("9876543277");
     var application = applications.create(owner, readyPayload(), now());
+    prepareSubmissionRequirements(owner, application.id());
     var start = new CountDownLatch(1);
     try (var executor = Executors.newFixedThreadPool(2)) {
       var first = executor.submit(() -> {
@@ -154,6 +165,7 @@ class SubmissionServiceTest extends PostgresIntegrationTest {
     var owner = users.findOrCreateCitizen("9876543278");
     var registrar = users.seedRegistrar("9000000000");
     var application = applications.create(owner, readyPayload(), now());
+    prepareSubmissionRequirements(owner, application.id());
     service.submit(owner, application.id(), 0L, "submit-key-109");
     applications.transition(
         application.id(), 1L, "SUBMITTED", "CORRECTION_REQUESTED", "Correct venue",
@@ -166,6 +178,19 @@ class SubmissionServiceTest extends PostgresIntegrationTest {
     assertThat(resubmitted.version()).isEqualTo(3L);
     assertThat(replay).isEqualTo(resubmitted);
     assertThat(applications.findById(application.id()).orElseThrow().history()).hasSize(4);
+  }
+
+  @Test
+  void completedReplayDoesNotReevaluateEvidenceOrDeclarations() {
+    var owner = users.findOrCreateCitizen("9876543279");
+    var application = applications.create(owner, readyPayload(), now());
+    prepareSubmissionRequirements(owner, application.id());
+    var submitted = service.submit(owner, application.id(), 0L, "submit-key-111");
+
+    jdbc.update("delete from application_documents where application_id = ?", application.id());
+    jdbc.update("delete from application_declarations where application_id = ?", application.id());
+
+    assertThat(service.submit(owner, application.id(), 0L, "submit-key-111")).isEqualTo(submitted);
   }
 
   private static ApplicationPayload readyPayload() {
@@ -183,5 +208,13 @@ class SubmissionServiceTest extends PostgresIntegrationTest {
 
   private static Instant now() {
     return Instant.parse("2026-08-09T10:15:30Z");
+  }
+
+  private void prepareSubmissionRequirements(UserRecord owner, java.util.UUID applicationId) {
+    for (var type : EvidenceType.values()) {
+      evidence.provide(applicationId, type, type.name().toLowerCase() + ".pdf",
+          "reference-" + type.name(), 0, now());
+    }
+    declarations.acceptAll(applicationId, owner.id(), DeclarationType.required(), now());
   }
 }

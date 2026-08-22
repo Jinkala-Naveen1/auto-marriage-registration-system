@@ -2,6 +2,7 @@ package com.automarriage;
 
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -85,6 +86,7 @@ class SubmissionApiTest extends PostgresIntegrationTest {
   void identicalReplayReturnsTheCanonicalResponse() throws Exception {
     var token = login("9777777704");
     var id = create(token, readyDraft());
+    prepareSubmissionRequirements(token, id);
 
     String first = submit(token, id, "submit-key-204")
         .andExpect(status().isOk())
@@ -102,6 +104,7 @@ class SubmissionApiTest extends PostgresIntegrationTest {
   void reusingAKeyForAnotherVersionReturnsStableConflict() throws Exception {
     var token = login("9777777705");
     var id = create(token, readyDraft());
+    prepareSubmissionRequirements(token, id);
     submit(token, id, "submit-key-205").andExpect(status().isOk());
 
     mockMvc.perform(post("/api/applications/{id}/submit", id)
@@ -116,6 +119,7 @@ class SubmissionApiTest extends PostgresIntegrationTest {
   void differentKeysRacingOnOneVersionReturnOneSuccessAndOneStableConflict() throws Exception {
     var token = login("9777777706");
     var id = create(token, readyDraft());
+    prepareSubmissionRequirements(token, id);
     var start = new CountDownLatch(1);
     try (var executor = Executors.newFixedThreadPool(2)) {
       var first = executor.submit(() -> concurrentSubmit(token, id, "submit-key-206", start));
@@ -178,6 +182,22 @@ class SubmissionApiTest extends PostgresIntegrationTest {
         .andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString();
     return "Bearer " + objectMapper.readTree(response).path("token").textValue();
+  }
+
+  private void prepareSubmissionRequirements(String token, String id) throws Exception {
+    for (var type : com.automarriage.evidence.EvidenceType.values()) {
+      mockMvc.perform(put("/api/applications/{id}/evidence/{type}", id, type)
+              .header(HttpHeaders.AUTHORIZATION, token)
+              .contentType(APPLICATION_JSON)
+              .content("{\"originalFilename\":\"" + type.name().toLowerCase()
+                  + ".pdf\",\"expectedVersion\":0}"))
+          .andExpect(status().isOk());
+    }
+    mockMvc.perform(put("/api/applications/{id}/declarations", id)
+            .header(HttpHeaders.AUTHORIZATION, token)
+            .contentType(APPLICATION_JSON)
+            .content("{\"acceptedDeclarations\":[\"INFORMATION_ACCURATE\",\"BOTH_PARTIES_CONSENT\"]}"))
+        .andExpect(status().isOk());
   }
 
   private static Map<String, Object> readyDraft() {

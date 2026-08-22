@@ -54,8 +54,9 @@ class PostgresIntegrationTestSmokeTest extends PostgresIntegrationTest {
         "select count(*) from information_schema.tables "
             + "where table_schema='public' and table_name in "
             + "('users','marriage_applications','application_history','certificates',"
-            + "'operation_idempotency','otp_challenges','auth_sessions')",
-        Integer.class)).isEqualTo(7);
+            + "'operation_idempotency','otp_challenges','auth_sessions','application_documents',"
+            + "'application_declarations')",
+        Integer.class)).isEqualTo(9);
   }
 
   @Test
@@ -76,6 +77,18 @@ class PostgresIntegrationTestSmokeTest extends PostgresIntegrationTest {
   }
 
   @Test
+  void flywayCreatesEvidenceAndDeclarationIndexes() {
+    assertThat(jdbc.queryForList("select indexname from pg_indexes where schemaname = 'public' "
+            + "and indexname in ('application_documents_application_id_idx', "
+            + "'application_documents_status_idx')"))
+        .extracting(index -> (String) index.get("indexname"))
+        .containsExactlyInAnyOrder(
+            "application_documents_application_id_idx", "application_documents_status_idx");
+    assertThat(indexDefinition("application_documents_application_id_idx")).contains("(application_id)");
+    assertThat(indexDefinition("application_documents_status_idx")).contains("(status)");
+  }
+
+  @Test
   void flywayUpgradesOriginalV3SchemaWithAuthenticationFollowUpMigrations() {
     String schema = "task2_original_v3_upgrade";
     jdbc.execute("drop schema if exists " + schema + " cascade");
@@ -84,8 +97,25 @@ class PostgresIntegrationTestSmokeTest extends PostgresIntegrationTest {
       assertThat(original.migrate().migrationsExecuted).isEqualTo(3);
 
       var current = flyway(schema, "classpath:db/migration");
-      assertThat(current.migrate().migrationsExecuted).isEqualTo(2);
-      assertThat(current.info().current().getVersion().getVersion()).isEqualTo("5");
+      assertThat(current.migrate().migrationsExecuted).isEqualTo(3);
+      assertThat(current.info().current().getVersion().getVersion()).isEqualTo("6");
+    } finally {
+      jdbc.execute("drop schema if exists " + schema + " cascade");
+    }
+  }
+
+  @Test
+  void flywayUpgradesOriginalV1SchemaThroughV6() {
+    String schema = "task2_original_v1_upgrade";
+    jdbc.execute("drop schema if exists " + schema + " cascade");
+    try {
+      var original = flyway(schema, "classpath:db/migration", "1");
+      assertThat(original.migrate().migrationsExecuted).isEqualTo(1);
+      assertThat(original.info().current().getVersion().getVersion()).isEqualTo("1");
+
+      var current = flyway(schema, "classpath:db/migration");
+      assertThat(current.migrate().migrationsExecuted).isEqualTo(5);
+      assertThat(current.info().current().getVersion().getVersion()).isEqualTo("6");
     } finally {
       jdbc.execute("drop schema if exists " + schema + " cascade");
     }
@@ -103,6 +133,17 @@ class PostgresIntegrationTestSmokeTest extends PostgresIntegrationTest {
         .defaultSchema(schema)
         .createSchemas(true)
         .locations(location)
+        .load();
+  }
+
+  private Flyway flyway(String schema, String location, String target) {
+    return Flyway.configure()
+        .dataSource(dataSource)
+        .schemas(schema)
+        .defaultSchema(schema)
+        .createSchemas(true)
+        .locations(location)
+        .target(target)
         .load();
   }
 }
