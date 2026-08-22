@@ -10,6 +10,8 @@ import com.automarriage.persistence.StaleApplicationVersionException;
 import com.automarriage.submission.IdempotencyKeyReusedException;
 import com.automarriage.submission.InvalidIdempotencyKeyException;
 import com.automarriage.submission.SubmissionNotReadyException;
+import com.automarriage.storage.DocumentPolicyException;
+import com.automarriage.storage.DocumentStorageException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -22,6 +24,19 @@ import org.springframework.web.server.ResponseStatusException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
+  @ExceptionHandler(DocumentPolicyException.class)
+  ResponseEntity<ApiError> documentPolicy(DocumentPolicyException exception) {
+    HttpStatus status = "DOCUMENT_TOO_LARGE".equals(exception.getMessage())
+        ? HttpStatus.PAYLOAD_TOO_LARGE : HttpStatus.BAD_REQUEST;
+    return ResponseEntity.status(status).body(new ApiError(exception.getMessage(), "Document rejected"));
+  }
+
+  @ExceptionHandler(DocumentStorageException.class)
+  ResponseEntity<ApiError> documentStorage(DocumentStorageException exception) {
+    return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+        .body(new ApiError("DOCUMENT_STORAGE_UNAVAILABLE", "Document storage unavailable"));
+  }
+
   @ExceptionHandler(AuthenticationException.class)
   ResponseEntity<ApiError> authentication(AuthenticationException exception) {
     HttpStatus status = switch (exception.code()) {

@@ -13,6 +13,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -21,7 +22,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Repository
 public class JdbcEvidenceRepository implements EvidenceRepository {
   private static final String SELECT = "select id, application_id, evidence_type, original_filename, "
-      + "document_reference, status, registrar_note, version, created_at, updated_at "
+      + "document_reference, status, registrar_note, version, created_at, updated_at, storage_reference, "
+      + "sha256, detected_media_type, size_bytes, processing_status "
       + "from application_documents ";
 
   private final JdbcTemplate jdbc;
@@ -39,6 +41,42 @@ public class JdbcEvidenceRepository implements EvidenceRepository {
   @Override
   public List<ApplicationEvidence> findAll(UUID applicationId) {
     return jdbc.query(SELECT + "where application_id = ? order by evidence_type", this::evidence, applicationId);
+  }
+
+  @Override
+  public Optional<ApplicationEvidence> find(UUID applicationId, EvidenceType type) {
+    return jdbc.query(SELECT + "where application_id = ? and evidence_type = ?", this::evidence,
+        applicationId, type.name()).stream().findFirst();
+  }
+
+  @Override
+  @Transactional
+  public ApplicationEvidence store(UUID applicationId, EvidenceType type, String filename,
+      String publicReference, String storageReference, String sha256, String detectedMediaType,
+      long sizeBytes, long expectedVersion, Instant now) {
+    if (storageReference == null || storageReference.isBlank() || sha256 == null
+        || !sha256.matches("[0-9a-f]{64}") || sizeBytes <= 0) {
+      throw new IllegalArgumentException("Invalid stored document metadata");
+    }
+    ApplicationEvidence provided = provide(applicationId, type, filename, publicReference,
+        expectedVersion, now);
+    jdbc.update("update application_documents set storage_reference = ?, sha256 = ?, "
+            + "detected_media_type = ?, size_bytes = ?, processing_status = 'STORED' where id = ?",
+        storageReference, sha256, detectedMediaType, sizeBytes, provided.id());
+    return require(applicationId, type);
+  }
+
+  @Override
+  @Transactional
+  public ApplicationEvidence delete(UUID applicationId, EvidenceType type, long expectedVersion) {
+    lockInState(applicationId, "DRAFT", "CORRECTION_REQUESTED");
+    ApplicationEvidence existing = find(applicationId, type)
+        .orElseThrow(StaleEvidenceVersionException::new);
+    int changed = jdbc.update("delete from application_documents where application_id = ? "
+            + "and evidence_type = ? and version = ?",
+        applicationId, type.name(), expectedVersion);
+    if (changed != 1) classifyCitizenMutation(applicationId, type, expectedVersion);
+    return existing;
   }
 
   @Override
@@ -157,7 +195,12 @@ public class JdbcEvidenceRepository implements EvidenceRepository {
         rs.getString("registrar_note"),
         rs.getLong("version"),
         rs.getObject("created_at", java.time.OffsetDateTime.class).toInstant(),
-        rs.getObject("updated_at", java.time.OffsetDateTime.class).toInstant());
+        rs.getObject("updated_at", java.time.OffsetDateTime.class).toInstant(),
+        rs.getString("storage_reference"),
+        rs.getString("sha256"),
+        rs.getString("detected_media_type"),
+        rs.getObject("size_bytes", Long.class),
+        rs.getString("processing_status"));
   }
 
   private static void requireReference(String reference) {
