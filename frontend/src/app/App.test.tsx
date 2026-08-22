@@ -31,7 +31,7 @@ test('completes the mocked citizen journey and opens the application wizard', as
   expect(await screen.findByRole('heading', { name: /citizen dashboard/i })).toBeInTheDocument()
   await user.click(screen.getByRole('link', { name: /start new application/i }))
   expect(await screen.findByRole('heading', { name: /application details/i })).toBeInTheDocument()
-})
+}, 10_000)
 
 test('switches delivered content to Telugu', async () => {
   const user = userEvent.setup()

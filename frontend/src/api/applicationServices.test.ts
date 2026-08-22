@@ -36,22 +36,26 @@ describe('citizen application backend service', () => {
     expect(updated.version).toBe(4)
   })
 
-  test('sends only filename metadata and backend evidence version', async () => {
+  test('uploads the selected document as multipart data with the backend evidence version', async () => {
     let captured: Request | undefined
     const fetcher = vi.fn<typeof fetch>(async (input) => {
       captured = input as Request
-      return Response.json({
-        type: 'BRIDE_IDENTITY', originalFilename: 'bride-id.pdf', reference: 'opaque-reference',
-        status: 'PROVIDED', version: 2, createdAt: '2026-08-22T10:00:00Z', updatedAt: '2026-08-22T10:01:00Z',
-      })
+      return Response.json({ type: 'BRIDE_IDENTITY', originalFilename: 'bride-id.pdf', detectedMediaType: 'application/pdf',
+        sizeBytes: 13, status: 'PROVIDED', processingStatus: 'STORED', version: 2 })
     })
     const services = createBackendServices(createApiClient({ fetcher, baseUrl: 'http://localhost', cookieSource: () => '' }))
 
-    const evidence = await services.applications!.provideEvidence(APP_ID, 'BRIDE_IDENTITY', 'bride-id.pdf', 1)
+    const file = new File(['%PDF-document'], 'bride-id.pdf', { type: 'application/pdf' })
+    await services.applications!.uploadEvidence(APP_ID, 'BRIDE_IDENTITY', file, 1)
 
-    expect(new URL(captured!.url).pathname).toBe(`/api/applications/${APP_ID}/evidence/BRIDE_IDENTITY`)
-    expect(await captured!.json()).toEqual({ originalFilename: 'bride-id.pdf', expectedVersion: 1 })
-    expect(evidence).toMatchObject({ type: 'BRIDE_IDENTITY', version: 2, reference: 'opaque-reference' })
+    const url = new URL(captured!.url)
+    expect(url.pathname).toBe(`/api/applications/${APP_ID}/documents/BRIDE_IDENTITY`)
+    expect(url.searchParams.get('expectedVersion')).toBe('1')
+    expect(captured!.method).toBe('PUT')
+    const body = await captured!.formData()
+    const uploaded = body.get('file') as File
+    expect(uploaded.type).toBe('application/pdf')
+    expect(uploaded.size).toBe(9)
   })
 
   test('accepts both declarations and retains caller idempotency data for submit', async () => {

@@ -3,23 +3,36 @@ import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { EvidenceChecklist } from './EvidenceChecklist'
 
-test('saves filename metadata without exposing a file-content control', async () => {
-  const save = vi.fn(async () => undefined)
-  render(<EvidenceChecklist items={[]} onSave={save} />)
-  expect(screen.getByText(/demo only—no file is uploaded/i)).toBeVisible()
-  expect(document.querySelector('input[type="file"]')).toBeNull()
+test('lets the citizen choose and upload a required document', async () => {
+  const upload = vi.fn(async () => undefined)
+  render(<EvidenceChecklist items={[]} onUpload={upload} />)
   const user = userEvent.setup()
-  await user.type(screen.getByLabelText(/bride identity filename/i), 'bride-id.pdf')
-  await user.click(screen.getByRole('button', { name: /save bride identity/i }))
-  expect(save).toHaveBeenCalledWith('BRIDE_IDENTITY', 'bride-id.pdf', 0)
+  const file = new File(['%PDF-document'], 'bride-id.pdf', { type: 'application/pdf' })
+
+  await user.upload(screen.getByLabelText(/choose bride identity document/i), file)
+  expect(screen.getByText('bride-id.pdf')).toBeVisible()
+  await user.click(screen.getByRole('button', { name: /upload bride identity/i }))
+
+  expect(upload).toHaveBeenCalledWith('BRIDE_IDENTITY', file, 0)
 })
 
-test('rejects path and URL-like filename metadata', async () => {
-  const save = vi.fn(async () => undefined)
-  render(<EvidenceChecklist items={[]} onSave={save} />)
-  const user = userEvent.setup()
-  await user.type(screen.getByLabelText(/bride identity filename/i), '../private.pdf')
-  await user.click(screen.getByRole('button', { name: /save bride identity/i }))
-  expect(await screen.findByText(/filename only/i)).toBeVisible()
-  expect(save).not.toHaveBeenCalled()
+test('shows an uploaded document and offers to replace it', () => {
+  render(<EvidenceChecklist items={[{
+    type: 'BRIDE_IDENTITY', originalFilename: 'bride-id.pdf', reference: 'opaque-reference',
+    status: 'PROVIDED', version: 2, createdAt: '2026-08-22T10:00:00Z', updatedAt: '2026-08-22T10:01:00Z',
+  }]} onUpload={vi.fn()} />)
+
+  expect(screen.getByText('bride-id.pdf')).toBeVisible()
+  expect(screen.getByLabelText(/choose replacement bride identity document/i)).toHaveAttribute('type', 'file')
+})
+
+test('rejects unsupported file types before upload', async () => {
+  const upload = vi.fn(async () => undefined)
+  render(<EvidenceChecklist items={[]} onUpload={upload} />)
+  const user = userEvent.setup({ applyAccept: false })
+
+  await user.upload(screen.getByLabelText(/choose bride identity document/i), new File(['text'], 'identity.txt', { type: 'text/plain' }))
+
+  expect(await screen.findByText('Choose a PDF, JPG, or PNG file.')).toBeVisible()
+  expect(upload).not.toHaveBeenCalled()
 })
