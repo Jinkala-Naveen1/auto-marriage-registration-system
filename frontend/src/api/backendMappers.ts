@@ -1,0 +1,40 @@
+import type { components } from './generated/schema'
+import type { ApplicationStatus, CitizenApplicationSummary, NextAction, SessionState } from './services'
+
+type SessionResponse = components['schemas']['SessionResponse']
+type ApplicationSummary = components['schemas']['ApplicationSummary']
+
+export function mapSession(session: SessionResponse): SessionState {
+  return session.role === 'CITIZEN' ? { kind: 'citizen' } : { kind: 'forbidden-role' }
+}
+
+function mapStatus(status?: string): ApplicationStatus {
+  switch (status) {
+    case 'DRAFT': return 'draft'
+    case 'SUBMITTED': return 'submitted'
+    case 'CORRECTION_REQUESTED': return 'correction-required'
+    case 'APPROVED': return 'approved'
+    case 'COMPLETED': return 'completed'
+    default: return 'unknown'
+  }
+}
+
+function mapNextAction(nextAction: string | undefined, status: ApplicationStatus): NextAction {
+  if (nextAction === 'CONTINUE_EDITING') return status === 'correction-required' ? 'correct' : 'continue'
+  if (nextAction === 'VIEW_CERTIFICATE') return 'view-certificate'
+  return 'wait'
+}
+
+export function mapApplicationSummary(summary: ApplicationSummary): CitizenApplicationSummary {
+  const status = mapStatus(summary.status)
+  const partyNames = [summary.brideName, summary.groomName].filter(Boolean).join(' & ') || undefined
+  return {
+    applicationId: summary.id ?? '',
+    applicationNumber: summary.applicationNumber ?? '',
+    applicationType: 'Marriage registration',
+    ...(partyNames ? { partyNames } : {}),
+    status,
+    lastUpdatedAt: summary.updatedAt ?? '',
+    nextAction: mapNextAction(summary.nextAction, status),
+  }
+}

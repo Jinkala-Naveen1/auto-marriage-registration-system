@@ -3,7 +3,7 @@ export type SessionState =
   | { kind: 'citizen'; citizenDisplayName?: string }
   | { kind: 'forbidden-role' }
 
-export type ApplicationStatus = 'draft' | 'submitted' | 'correction-required' | 'approved' | 'completed'
+export type ApplicationStatus = 'draft' | 'submitted' | 'correction-required' | 'approved' | 'completed' | 'unknown'
 export type NextAction = 'continue' | 'wait' | 'correct' | 'view-certificate'
 
 export type CitizenApplicationSummary = {
