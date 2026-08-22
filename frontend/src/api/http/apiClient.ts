@@ -44,7 +44,10 @@ function safeToken(value: unknown, maximum = 64): string | undefined {
 }
 
 function safeField(value: unknown): string | undefined {
-  return typeof value === 'string' && /^[A-Za-z0-9_.:[\]-]{1,128}$/.test(value) ? value : undefined
+  if (typeof value !== 'string') return undefined
+  const knownField = /^(?:application\.(?:applicationType|jurisdiction|registrationOffice)|(?:bride|groom)\.(?:legalName|dateOfBirth|mobileNumber|identity\.(?:type|value)|address\.(?:line1|line2|locality|city|district|state|postalCode))|marriage\.(?:marriageDate|place|venue|category|jurisdiction)|witnesses)$/
+  const witnessField = /^witnesses\[(?:[0-9]|[1-9][0-9])]\.(?:legalName|mobileNumber|identity\.(?:type|value)|address\.(?:line1|line2|locality|city|district|state|postalCode))$/
+  return knownField.test(value) || witnessField.test(value) ? value : undefined
 }
 
 function safeValidationErrors(body: ErrorBody | undefined): SafeValidationError[] {

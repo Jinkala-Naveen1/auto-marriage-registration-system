@@ -59,7 +59,7 @@ export function ApplicationReviewStep({ application, applications, onPrevious, o
     if (leaf === 'category') return t('marriageCategory')
     if (leaf === 'jurisdiction') return target === 'marriage' ? t('marriageJurisdiction') : t('jurisdictionLabel')
     const section = target === 'bride' ? t('wizardBride') : target === 'groom' ? t('wizardGroom') : target === 'marriage' ? t('wizardMarriage') : target === 'witnesses' ? t('wizardWitnesses') : t('wizardApplication')
-    return `${section}: ${field}`
+    return section
   }
   const saveEvidence = async (type: (typeof EVIDENCE_TYPES)[number], filename: string, version: number) => {
     let saved
