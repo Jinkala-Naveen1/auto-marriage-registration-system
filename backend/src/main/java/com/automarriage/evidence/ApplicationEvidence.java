@@ -14,7 +14,18 @@ public record ApplicationEvidence(
     String registrarNote,
     long version,
     Instant createdAt,
-    Instant updatedAt) {
+    Instant updatedAt,
+    String storageReference,
+    String sha256,
+    String detectedMediaType,
+    Long sizeBytes,
+    String processingStatus) {
+  public ApplicationEvidence(UUID id, UUID applicationId, EvidenceType type, String originalFilename,
+      String reference, EvidenceStatus status, String registrarNote, long version, Instant createdAt,
+      Instant updatedAt) {
+    this(id, applicationId, type, originalFilename, reference, status, registrarNote, version,
+        createdAt, updatedAt, null, null, null, null, "METADATA_ONLY");
+  }
   public ApplicationEvidence {
     Objects.requireNonNull(id, "id");
     Objects.requireNonNull(applicationId, "applicationId");

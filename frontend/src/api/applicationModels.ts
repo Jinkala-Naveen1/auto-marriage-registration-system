@@ -29,9 +29,23 @@ export type EvidenceItem = {
   updatedAt: string
 }
 
+export type CitizenTimelineItem = {
+  eventType: 'APPLICATION_CREATED' | 'APPLICATION_SUBMITTED' | 'CORRECTION_REQUESTED' | 'APPLICATION_APPROVED' | 'APPLICATION_REJECTED' | 'STATUS_UPDATED'
+  occurredAt: string
+  actorCategory: 'CITIZEN' | 'REGISTRAR'
+}
+
+export type CitizenApplicationStatus = {
+  applicationNumber: string
+  status: string
+  nextAction: string
+  timeline: CitizenTimelineItem[]
+}
+
 export interface ApplicationService {
   createDraft(draft: CitizenDraft, signal?: AbortSignal): Promise<CitizenApplication>
   getDraft(id: string, signal?: AbortSignal): Promise<CitizenApplication>
+  getStatus(id: string, signal?: AbortSignal): Promise<CitizenApplicationStatus>
   updateDraft(id: string, version: number, draft: CitizenDraft, signal?: AbortSignal): Promise<CitizenApplication>
   listEvidence(id: string, signal?: AbortSignal): Promise<EvidenceItem[]>
   provideEvidence(id: string, type: EvidenceType, originalFilename: string,

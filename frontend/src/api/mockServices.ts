@@ -35,6 +35,7 @@ export function createMockServices(scenario: MockScenario = 'dashboard-action-re
     },
     applications: {
       async createDraft() { return draft }, async getDraft() { return draft },
+      async getStatus() { return { applicationNumber: draft.applicationNumber, status: draft.status, nextAction: 'CONTINUE_EDITING', timeline: [] } },
       async updateDraft() { return draft }, async listEvidence() { return [] },
       async provideEvidence(_id, type, originalFilename) {
         return { type, originalFilename, reference: 'mock-reference', status: 'PROVIDED', version: 1,

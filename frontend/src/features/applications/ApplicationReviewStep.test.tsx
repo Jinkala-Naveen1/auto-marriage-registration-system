@@ -12,7 +12,7 @@ const items = EVIDENCE_TYPES.map((type) => ({ type, originalFilename: `${type}.p
 
 test('requires both declarations before idempotent submission', async () => {
   const applications: ApplicationService = {
-    createDraft: vi.fn(), getDraft: vi.fn(), updateDraft: vi.fn(), listEvidence: vi.fn(async () => items),
+    createDraft: vi.fn(), getDraft: vi.fn(), getStatus: vi.fn(), updateDraft: vi.fn(), listEvidence: vi.fn(async () => items),
     provideEvidence: vi.fn(), acceptDeclarations: vi.fn(async () => undefined), submit: vi.fn(async () => ({ ...application, status: 'SUBMITTED' })),
   }
   const submitted = vi.fn()
@@ -30,7 +30,7 @@ test('requires both declarations before idempotent submission', async () => {
 
 test('links submission readiness violations back to the affected step', async () => {
   const applications: ApplicationService = {
-    createDraft: vi.fn(), getDraft: vi.fn(), updateDraft: vi.fn(), listEvidence: vi.fn(async () => items),
+    createDraft: vi.fn(), getDraft: vi.fn(), getStatus: vi.fn(), updateDraft: vi.fn(), listEvidence: vi.fn(async () => items),
     provideEvidence: vi.fn(), acceptDeclarations: vi.fn(async () => undefined),
     submit: vi.fn(async () => { throw new BackendServiceError({ status: 400, code: 'SUBMISSION_NOT_READY', validationErrors: [{ field: 'bride.legalName' }] }) }),
   }
@@ -56,7 +56,7 @@ test('notifies the session boundary when evidence loading returns unauthorized',
 
 function serviceWithEvidenceFailure(error: Error): ApplicationService {
   return {
-    createDraft: vi.fn(), getDraft: vi.fn(), updateDraft: vi.fn(),
+    createDraft: vi.fn(), getDraft: vi.fn(), getStatus: vi.fn(), updateDraft: vi.fn(),
     listEvidence: vi.fn(async () => { throw error }), provideEvidence: vi.fn(),
     acceptDeclarations: vi.fn(), submit: vi.fn(),
   }

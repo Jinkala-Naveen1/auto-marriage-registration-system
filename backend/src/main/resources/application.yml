@@ -1,6 +1,10 @@
 server:
   port: 8080
 spring:
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 11MB
   jackson:
     deserialization:
       fail-on-unknown-properties: true
@@ -13,6 +17,8 @@ spring:
   flyway:
     enabled: true
 app:
+  storage:
+    maximum-bytes: 10485760
   auth:
     challenge-ttl: 5m
     maximum-attempts: 5

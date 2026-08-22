@@ -2,7 +2,7 @@ import type { createApiClient } from './http/apiClient'
 import { apiClient, throwBackendError } from './http/apiClient'
 import { mapApplicationSummary, mapSession } from './backendMappers'
 import type { Services } from './services'
-import type { CitizenApplication, EvidenceItem } from './applicationModels'
+import type { CitizenApplication, CitizenApplicationStatus, EvidenceItem } from './applicationModels'
 
 type ApiClient = ReturnType<typeof createApiClient>
 
@@ -64,6 +64,18 @@ export function createBackendServices(client: ApiClient = apiClient): Services {
         if (result.error || !result.data) throwBackendError(result.response, result.error)
         return mapApplication(result.data)
       },
+      async getStatus(id, signal) {
+        const statusClient = client as unknown as {
+          GET(path: string, options: { params: { path: { id: string } }; signal?: AbortSignal }): Promise<{
+            data?: unknown; error?: unknown; response: Response
+          }>
+        }
+        const result = await execute(() => statusClient.GET('/api/applications/{id}/status', {
+          params: { path: { id } }, signal,
+        }))
+        if (result.error || !result.data) throwBackendError(result.response, result.error)
+        return mapApplicationStatus(result.data)
+      },
       async updateDraft(id, version, draft, signal) {
         const result = await execute(() => client.PUT('/api/applications/{id}', {
           params: { path: { id }, header: { 'If-Match': `"${version}"` } }, body: draft, signal,
@@ -102,6 +114,20 @@ export function createBackendServices(client: ApiClient = apiClient): Services {
       },
     },
   }
+}
+
+function mapApplicationStatus(value: unknown): CitizenApplicationStatus {
+  if (!value || typeof value !== 'object') throwBackendError(new Response(null, { status: 502 }), { code: 'INVALID_BACKEND_RESPONSE' })
+  const record = value as Record<string, unknown>
+  if (typeof record.applicationNumber !== 'string' || typeof record.status !== 'string'
+      || typeof record.nextAction !== 'string' || !Array.isArray(record.timeline)
+      || record.timeline.some((item) => !item || typeof item !== 'object'
+        || typeof (item as Record<string, unknown>).eventType !== 'string'
+        || typeof (item as Record<string, unknown>).occurredAt !== 'string'
+        || typeof (item as Record<string, unknown>).actorCategory !== 'string')) {
+    throwBackendError(new Response(null, { status: 502 }), { code: 'INVALID_BACKEND_RESPONSE' })
+  }
+  return record as CitizenApplicationStatus
 }
 
 function mapApplication(value: Record<string, unknown>): CitizenApplication {
