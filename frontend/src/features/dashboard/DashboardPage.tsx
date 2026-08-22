@@ -56,7 +56,7 @@ export function DashboardPage({ services, onLogout, onUnauthenticated }: { servi
     {logoutFailure && <Alert severity="error">{t(logoutFailure.kind === 'network' ? 'networkError' : 'unknownError')}</Alert>}
     {dashboard.isPending && <Stack direction="row" sx={{ alignItems: 'center', gap: 2 }} role="status"><CircularProgress size={26} /><Typography>{t('loading')}</Typography></Stack>}
     {dashboard.isError && dashboardFailure?.kind !== 'unauthenticated' && <Alert severity="error" action={<Button onClick={() => void dashboard.refetch()}>{t('tryAgain')}</Button>}>{t(dashboardFailure?.kind === 'network' ? 'networkError' : 'unknownError')}</Alert>}
-    {items?.length === 0 && <Alert severity="info">{t('comingSoonBody')}</Alert>}
+    {items?.length === 0 && <Alert severity="info">{t('emptyApplications')}</Alert>}
     {items && items.length > 0 && <Stack spacing={2} aria-label={t('applications')}>
       {items.map((item) => <Card key={item.applicationId} variant="outlined" sx={item.nextAction === 'correct' ? { borderColor: 'warning.main', borderWidth: 2 } : undefined}>
         <CardContent><Stack spacing={1}>
@@ -65,6 +65,10 @@ export function DashboardPage({ services, onLogout, onUnauthenticated }: { servi
           <Typography><strong>{t('status')}:</strong> {t(statusKeys[item.status])}</Typography>
           <Typography><strong>{t('lastUpdated')}:</strong> {new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(item.lastUpdatedAt))}</Typography>
           <Typography><strong>{t('nextAction')}:</strong> {t(actionKeys[item.nextAction])}</Typography>
+          {(item.nextAction === 'continue' || item.nextAction === 'correct') &&
+            <Button component={Link} to={`/citizen/applications/${item.applicationId}/edit/application`} sx={{ alignSelf: 'flex-start' }}>
+              {t(actionKeys[item.nextAction])}
+            </Button>}
         </Stack></CardContent>
       </Card>)}
     </Stack>}

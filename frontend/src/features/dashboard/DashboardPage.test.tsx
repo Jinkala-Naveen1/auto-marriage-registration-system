@@ -50,3 +50,23 @@ test('renders every application status and next action without misleading fallba
     expect(screen.getAllByText(text).length).toBeGreaterThan(0)
   }
 })
+
+test('links editable applications back to their saved wizard', async () => {
+  renderDashboard({
+    authentication: {} as Services['authentication'],
+    dashboard: { getDashboard: async () => ({ applications: [{
+      applicationId: 'draft-42', applicationNumber: 'MAR-42', applicationType: 'Marriage registration',
+      status: 'draft', lastUpdatedAt: '2026-08-22T09:00:00Z', nextAction: 'continue',
+    }] }) },
+  })
+  await waitFor(() => expect(screen.getAllByRole('link', { name: 'Continue editing' }).some((link) =>
+    link.getAttribute('href') === '/citizen/applications/draft-42/edit/application')).toBe(true))
+})
+
+test('empty dashboard invites the citizen to start an application', async () => {
+  renderDashboard({
+    authentication: {} as Services['authentication'],
+    dashboard: { getDashboard: async () => ({ applications: [] }) },
+  })
+  expect(await screen.findByText(/you have no applications yet/i)).toBeInTheDocument()
+})
