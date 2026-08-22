@@ -27,7 +27,12 @@ export function VerifyOtpPage({ services, onAuthenticated }: { services: Service
       onAuthenticated()
       navigate('/citizen/dashboard', { replace: true })
     } catch (error) {
-      setFailure(normalizeServiceError(error as Parameters<typeof normalizeServiceError>[0]))
+      const normalized = normalizeServiceError(error as Parameters<typeof normalizeServiceError>[0])
+      if (normalized.reason === 'otp-expired' || normalized.reason === 'otp-attempts-exceeded') {
+        navigate('/login', { replace: true, state: { challengeFailure: normalized.reason } })
+        return
+      }
+      setFailure(normalized)
     }
   })
 

@@ -1,5 +1,5 @@
 export type FrontendServiceErrorKind = 'validation' | 'unauthenticated' | 'forbidden' | 'rate-limited' | 'network' | 'timeout' | 'server' | 'unknown'
-export type FrontendServiceError = { kind: FrontendServiceErrorKind; correlationId?: string; reason?: 'csrf' }
+export type FrontendServiceError = { kind: FrontendServiceErrorKind; correlationId?: string; reason?: 'csrf' | 'otp-expired' | 'otp-attempts-exceeded' }
 
 type ErrorInput = { status?: number; code?: string; correlationId?: string; body?: unknown; network?: boolean; timeout?: boolean }
 
@@ -19,7 +19,13 @@ export function normalizeServiceError(input: ErrorInput): FrontendServiceError {
         : input.status && input.status >= 500
           ? 'server'
           : 'unknown'
-  const safeId = input.correlationId?.match(/^[A-Za-z0-9_-]{1,64}$/)?.[0]
-  const reason = input.status === 403 && input.code === 'CSRF_VALIDATION_FAILED' ? 'csrf' : undefined
+  const safeId = input.correlationId?.match(/^[A-Za-z0-9_.:-]{1,64}$/)?.[0]
+  const reason = input.status === 403 && input.code === 'CSRF_VALIDATION_FAILED'
+    ? 'csrf'
+    : input.code === 'OTP_CHALLENGE_EXPIRED'
+      ? 'otp-expired'
+      : input.code === 'OTP_ATTEMPTS_EXCEEDED'
+        ? 'otp-attempts-exceeded'
+        : undefined
   return { kind, ...(safeId ? { correlationId: safeId } : {}), ...(reason ? { reason } : {}) }
 }

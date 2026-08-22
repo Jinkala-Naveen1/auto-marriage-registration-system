@@ -37,3 +37,21 @@ test('verification presents the safe invalid OTP message', async () => {
   await user.click(screen.getByRole('button', { name: /verify and continue/i }))
   expect(await screen.findByText(/one-time password is incorrect/i)).toBeInTheDocument()
 })
+
+test.each([
+  ['OTP_CHALLENGE_EXPIRED', /verification code expired/i],
+  ['OTP_ATTEMPTS_EXCEEDED', /too many incorrect attempts/i],
+])('verification recovery returns %s challenges to login', async (code, message) => {
+  const verifyOtp = vi.fn().mockRejectedValue(new BackendServiceError({ status: 401, code }))
+  render(<AppProviders><MemoryRouter initialEntries={[{ pathname: '/verify-otp', state: { challengeRef: 'ref', maskedDestination: '******3210' } }]}>
+    <Routes>
+      <Route path="verify-otp" element={<VerifyOtpPage services={services({ verifyOtp })} onAuthenticated={vi.fn()} />} />
+      <Route path="login" element={<LoginPage services={services({ verifyOtp })} />} />
+    </Routes>
+  </MemoryRouter></AppProviders>)
+  const user = userEvent.setup()
+  await user.type(screen.getByLabelText(/one-time password/i), '111111')
+  await user.click(screen.getByRole('button', { name: /verify and continue/i }))
+  expect(await screen.findByRole('heading', { name: /^citizen login$/i })).toBeInTheDocument()
+  expect(screen.getByText(message)).toBeInTheDocument()
+})

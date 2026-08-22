@@ -57,4 +57,18 @@ describe('backend services', () => {
     await expect(services.authentication.requestOtp({ mobileNumber: '9876543210' }))
       .rejects.toMatchObject({ status: 429, code: 'RATE_LIMITED' })
   })
+
+  test('converts a rejected browser fetch into a safe network error', async () => {
+    const services = servicesWith(vi.fn<typeof fetch>(async () => { throw new TypeError('secret network detail') }))
+    await expect(services.authentication.requestOtp({ mobileNumber: '9876543210' }))
+      .rejects.toMatchObject({ network: true })
+    await expect(services.dashboard.getDashboard()).rejects.toMatchObject({ network: true })
+  })
+
+  test('rejects malformed successful dashboard data safely', async () => {
+    const services = servicesWith(vi.fn<typeof fetch>(async () => Response.json([{
+      applicationNumber: 'MAR-1', status: 'SUBMITTED', updatedAt: 'not-a-date', nextAction: 'AWAIT_REVIEW',
+    }])))
+    await expect(services.dashboard.getDashboard()).rejects.toMatchObject({ code: 'INVALID_BACKEND_RESPONSE' })
+  })
 })

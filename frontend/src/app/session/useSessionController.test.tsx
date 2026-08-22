@@ -55,4 +55,18 @@ describe('useSessionController', () => {
     expect(result.result.current.phase).toBe('anonymous')
     expect(queryClient.getQueryData(['citizen-dashboard'])).toBeUndefined()
   })
+
+  test('keeps restoration failures distinct from an anonymous session and retries', async () => {
+    const getSession = vi.fn<AuthenticationService['getSession']>()
+      .mockRejectedValue(new TypeError('offline'))
+    const service = authentication(getSession)
+    const result = renderHook(() => useSessionController(service), {
+      wrapper: wrapper(new QueryClient()),
+    })
+    await waitFor(() => expect(result.result.current.phase).toBe('error'))
+
+    getSession.mockResolvedValue({ kind: 'citizen' })
+    await act(() => result.result.current.restore())
+    expect(result.result.current.phase).toBe('authenticated')
+  })
 })

@@ -7,6 +7,15 @@ import type { CitizenApplicationSummary, Services } from '../../api/services'
 import { mapDashboard } from './dashboardMapper'
 import { normalizeServiceError, type FrontendServiceError } from '../../api/normalizeServiceError'
 
+const statusKeys = {
+  draft: 'draftStatus', submitted: 'submitted', 'correction-required': 'correctionRequired',
+  approved: 'approvedStatus', completed: 'completedStatus', unknown: 'unknownStatus',
+} as const
+const actionKeys = {
+  continue: 'continueEditing', wait: 'wait', correct: 'correctDetails',
+  'view-certificate': 'viewCertificate', unknown: 'unknownAction',
+} as const
+
 export function DashboardPage({ services, onLogout, onUnauthenticated }: { services: Services; onLogout: () => Promise<void>; onUnauthenticated: () => void }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -53,9 +62,9 @@ export function DashboardPage({ services, onLogout, onUnauthenticated }: { servi
         <CardContent><Stack spacing={1}>
           <Stack direction="row" sx={{ justifyContent: 'space-between', gap: 2, alignItems: 'center' }}><Typography variant="h6">{item.applicationNumber}</Typography>{item.nextAction === 'correct' && <Chip color="warning" label={t('actionRequired')} />}</Stack>
           <Typography>{item.partyNames}</Typography>
-          <Typography><strong>{t('status')}:</strong> {t(item.status === 'correction-required' ? 'correctionRequired' : 'submitted')}</Typography>
+          <Typography><strong>{t('status')}:</strong> {t(statusKeys[item.status])}</Typography>
           <Typography><strong>{t('lastUpdated')}:</strong> {new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(item.lastUpdatedAt))}</Typography>
-          <Typography><strong>{t('nextAction')}:</strong> {t(item.nextAction === 'correct' ? 'correctDetails' : 'wait')}</Typography>
+          <Typography><strong>{t('nextAction')}:</strong> {t(actionKeys[item.nextAction])}</Typography>
         </Stack></CardContent>
       </Card>)}
     </Stack>}

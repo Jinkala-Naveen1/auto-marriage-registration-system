@@ -1,5 +1,6 @@
 import type { components } from './generated/schema'
 import type { ApplicationStatus, CitizenApplicationSummary, NextAction, SessionState } from './services'
+import { BackendServiceError } from './http/apiClient'
 
 type SessionResponse = components['schemas']['SessionResponse']
 type ApplicationSummary = components['schemas']['ApplicationSummary']
@@ -22,19 +23,24 @@ function mapStatus(status?: string): ApplicationStatus {
 function mapNextAction(nextAction: string | undefined, status: ApplicationStatus): NextAction {
   if (nextAction === 'CONTINUE_EDITING') return status === 'correction-required' ? 'correct' : 'continue'
   if (nextAction === 'VIEW_CERTIFICATE') return 'view-certificate'
-  return 'wait'
+  if (nextAction === 'AWAIT_REVIEW' || nextAction === 'NONE') return 'wait'
+  return 'unknown'
 }
 
 export function mapApplicationSummary(summary: ApplicationSummary): CitizenApplicationSummary {
+  if (!summary.id || !summary.applicationNumber || !summary.updatedAt
+      || Number.isNaN(Date.parse(summary.updatedAt))) {
+    throw new BackendServiceError({ code: 'INVALID_BACKEND_RESPONSE' })
+  }
   const status = mapStatus(summary.status)
   const partyNames = [summary.brideName, summary.groomName].filter(Boolean).join(' & ') || undefined
   return {
-    applicationId: summary.id ?? '',
-    applicationNumber: summary.applicationNumber ?? '',
+    applicationId: summary.id,
+    applicationNumber: summary.applicationNumber,
     applicationType: 'Marriage registration',
     ...(partyNames ? { partyNames } : {}),
     status,
-    lastUpdatedAt: summary.updatedAt ?? '',
+    lastUpdatedAt: summary.updatedAt,
     nextAction: mapNextAction(summary.nextAction, status),
   }
 }

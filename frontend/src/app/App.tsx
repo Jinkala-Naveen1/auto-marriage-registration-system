@@ -1,5 +1,5 @@
 import { lazy, Suspense, useMemo } from 'react'
-import { Alert, CircularProgress, Stack } from '@mui/material'
+import { Alert, Button, CircularProgress, Stack } from '@mui/material'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { createBackendServices } from '../api/backendServices'
@@ -16,9 +16,10 @@ const ComingSoonPage = lazy(() => import('../features/public/ComingSoonPage').th
 
 import { useSessionController, type SessionPhase } from './session/useSessionController'
 
-function ProtectedRoute({ phase, children }: { phase: SessionPhase; children: React.ReactNode }) {
+function ProtectedRoute({ phase, onRetry, children }: { phase: SessionPhase; onRetry: () => void; children: React.ReactNode }) {
   const { t } = useTranslation()
   if (phase === 'checking') return <Stack direction="row" sx={{ gap: 2 }} role="status"><CircularProgress size={24} />{t('loading')}</Stack>
+  if (phase === 'error') return <Alert severity="error" action={<Button onClick={onRetry}>{t('tryAgain')}</Button>}>{t('sessionRestoreError')}</Alert>
   if (phase === 'anonymous') return <Navigate to="/login" replace />
   return children
 }
@@ -31,8 +32,8 @@ function AppRoutes({ services }: { services: Services }) {
       <Route index element={<LandingPage />} />
       <Route path="login" element={<LoginPage services={services} />} />
       <Route path="verify-otp" element={<VerifyOtpPage services={services} onAuthenticated={session.authenticated} />} />
-      <Route path="citizen/dashboard" element={<ProtectedRoute phase={session.phase}><DashboardPage services={services} onLogout={async () => { await services.authentication.logout(); session.unauthenticated() }} onUnauthenticated={session.unauthenticated} /></ProtectedRoute>} />
-      <Route path="citizen/applications/new" element={<ProtectedRoute phase={session.phase}><ComingSoonPage /></ProtectedRoute>} />
+      <Route path="citizen/dashboard" element={<ProtectedRoute phase={session.phase} onRetry={() => void session.restore()}><DashboardPage services={services} onLogout={async () => { await services.authentication.logout(); session.unauthenticated() }} onUnauthenticated={session.unauthenticated} /></ProtectedRoute>} />
+      <Route path="citizen/applications/new" element={<ProtectedRoute phase={session.phase} onRetry={() => void session.restore()}><ComingSoonPage /></ProtectedRoute>} />
       <Route path="*" element={<Alert severity="warning">Page not found</Alert>} />
     </Route>
   </Routes></Suspense></AppErrorBoundary>

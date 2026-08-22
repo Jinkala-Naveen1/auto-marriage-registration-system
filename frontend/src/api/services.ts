@@ -4,7 +4,7 @@ export type SessionState =
   | { kind: 'forbidden-role' }
 
 export type ApplicationStatus = 'draft' | 'submitted' | 'correction-required' | 'approved' | 'completed' | 'unknown'
-export type NextAction = 'continue' | 'wait' | 'correct' | 'view-certificate'
+export type NextAction = 'continue' | 'wait' | 'correct' | 'view-certificate' | 'unknown'
 
 export type CitizenApplicationSummary = {
   applicationId: string

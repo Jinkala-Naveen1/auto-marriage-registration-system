@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { AuthenticationService } from '../../api/services'
 
-export type SessionPhase = 'checking' | 'authenticated' | 'anonymous'
+export type SessionPhase = 'checking' | 'authenticated' | 'anonymous' | 'error'
 
 export function useSessionController(authentication: AuthenticationService) {
   const [phase, setPhase] = useState<SessionPhase>('checking')
@@ -14,12 +14,13 @@ export function useSessionController(authentication: AuthenticationService) {
     setPhase('anonymous')
   }, [queryClient])
   const restore = useCallback(async (signal?: AbortSignal) => {
+    setPhase('checking')
     try {
       const session = await authentication.getSession(signal)
       setPhase(session.kind === 'citizen' ? 'authenticated' : 'anonymous')
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') return
-      setPhase('anonymous')
+      setPhase('error')
     }
   }, [authentication])
 
@@ -29,7 +30,7 @@ export function useSessionController(authentication: AuthenticationService) {
       .then((session) => setPhase(session.kind === 'citizen' ? 'authenticated' : 'anonymous'))
       .catch((error: unknown) => {
         if (error instanceof DOMException && error.name === 'AbortError') return
-        setPhase('anonymous')
+        setPhase('error')
       })
     return () => controller.abort()
   }, [authentication])

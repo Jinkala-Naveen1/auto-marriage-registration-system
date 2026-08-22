@@ -383,16 +383,16 @@ export interface components {
         };
         ApplicationSummary: {
             /** Format: uuid */
-            id?: string;
-            applicationNumber?: string;
-            status?: string;
+            id: string;
+            applicationNumber: string;
+            status: string;
             brideName?: string;
             groomName?: string;
             /** Format: date-time */
-            updatedAt?: string;
-            nextAction?: string;
+            updatedAt: string;
+            nextAction: string;
             /** Format: int64 */
-            version?: number;
+            version: number;
         };
     };
     responses: never;
