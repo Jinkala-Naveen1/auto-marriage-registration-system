@@ -2,7 +2,7 @@
 
 This register records intentional omissions and unresolved production-readiness
 work for the Auto Marriage Registration System. It is synchronized for
-`dev-005-secure-auth-sessions` on 2026-08-11.
+`dev-007-document-evidence-workflow` on 2026-08-22.
 
 | ID | Severity | Area | Related | Status | Notes |
 |----|----------|------|---------|--------|-------|
@@ -24,6 +24,7 @@ work for the Auto Marriage Registration System. It is synchronized for
 | GAP-016 | Resolved | Submission readiness | dev-004 | **RESOLVED** | Typed readiness rules, stable field violations, actor-aware lifecycle checks, and transactional durable idempotency replace the temporary compatibility path. Document and declaration policies remain separately open under GAP-005 and the requirements baseline. |
 | GAP-017 | Data | Future draft schema migration | dev-003 compatibility boundary | **OPEN** | The codec supports current version 1 plus the unversioned prototype shape. Migration from future versioned schemas requires an explicit new codec path before those schemas are accepted. |
 | GAP-018 | Integration / security | Frontend-backend convergence | DEV-006, FE-FND-12, FE-FND-13 | **OPEN** | `frontend-01` uses typed deterministic frontend mocks only. DEV-006 must adopt the authoritative generated OpenAPI client and validate backend paths, schemas, error-code mapping, HttpOnly-cookie attributes, CSRF behavior, session expiry/logout, and integrated browser tests. |
+| GAP-019 | Resolved | Evidence workflow metadata | DEV-007 | **RESOLVED** | PostgreSQL-backed evidence metadata, declarations, registrar review, correction/resubmission, optimistic races, restart durability, and approval gates are covered by focused and end-to-end tests. This does not resolve GAP-005, GAP-006, or GAP-007. |
 
 ## Update policy
 

@@ -7,6 +7,7 @@ End-to-end prototype for citizen marriage-registration applications and registra
 - Durable OTP challenge authentication for browser and mobile clients; the OTP `123456` is available only in the explicit local development configuration
 - Typed, versioned citizen draft creation, incremental save/resume, submission, corrections, and status tracking
 - Registrar queue, correction requests, rejection, and approval
+- Durable metadata-only evidence checklist, citizen declarations, registrar evidence review, and correction/resubmission gates
 - Draft certificate number and public verification code
 - Java 21 Spring Boot API
 - Flutter Android-first mobile source
@@ -111,6 +112,24 @@ successful retry with the same application, version, actor, and idempotency key 
 original response without creating another lifecycle transition. Reusing that key for a
 different request returns `IDEMPOTENCY_KEY_REUSED`.
 
+## Evidence workflow (DEV-007)
+
+Citizens provide metadata for exactly six items: bride/groom identity, bride/groom age proof,
+address proof, and marriage evidence. `PUT /api/applications/{id}/evidence/{type}` accepts only
+an original filename and optimistic `expectedVersion`; the backend generates the opaque reference.
+Citizens then accept both required declarations through `PUT /api/applications/{id}/declarations`.
+Submission is blocked until all six rows and both declarations exist.
+
+Registrars review each item through
+`POST /api/registrar/applications/{id}/evidence/{type}/review`. Requesting correction requires a
+review note and invalidates both declarations. The citizen replaces the affected metadata,
+reconfirms both declarations, and resubmits. Approval is blocked until all six current evidence
+items are accepted; approval creates one draft certificate that the citizen can retrieve and the
+public can verify by code.
+
+This is workflow simulation only. No binary file, filesystem path, URL, OCR result, legal identity
+verification, digital signature, or legally valid certificate is accepted, stored, or produced.
+
 ## Run mobile app
 
 If Android scaffolding is not present, generate it once:
@@ -149,6 +168,6 @@ See `frontend/README.md` for routes, localization, security boundaries, tests, a
 ## Prototype storage note
 
 PostgreSQL is authoritative for prototype users, marriage applications, lifecycle history,
-draft certificates, OTP challenges, and session hashes. Raw OTPs, session credentials, and
+evidence metadata, declarations, draft certificates, OTP challenges, and session hashes. Raw OTPs, session credentials, and
 CSRF values are never stored. Restarting a backend instance does not invalidate an active
 durable DEV-005 session; only pre-DEV-005 process-local prototype tokens require re-login.

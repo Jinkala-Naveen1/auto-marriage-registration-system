@@ -26,6 +26,7 @@
 - Transactional submission readiness and lifecycle enforcement with durable, restart-safe
   idempotency; submission requires quoted `If-Match` and `Idempotency-Key` headers.
 - Draft certificate number and public verification code.
+- Durable metadata-only evidence and declarations with optimistic citizen replacement, registrar review, correction invalidation/reconfirmation, and approval gates.
 - OpenAPI JSON at `/v3/api-docs`, verified against the typed draft and error schemas.
 - PostgreSQL-backed integration tests and a PowerShell smoke test.
 - Frontend citizen foundation under `frontend/`: responsive English/Telugu landing, mock mobile login/OTP, protected dashboard, logout, and application-wizard coming-soon boundary.
@@ -40,13 +41,14 @@
 | Citizen application drafts | Typed, durable, resumable application drafts | Implemented (`dev-003`); 41 backend tests pass against PostgreSQL 17 |
 | Submission readiness and lifecycle | Typed readiness, actor transition policy, source-state CAS, and durable idempotent submission | Implemented (`dev-004`); verified against PostgreSQL 17 |
 | Secure authentication and sessions | Durable OTP challenges, browser cookie/CSRF sessions, mobile bearer sessions, revocation, expiry, and compatibility adapters | Implemented (`dev-005`); 141 backend tests pass against PostgreSQL 17 |
+| Document evidence workflow | Six-item metadata checklist, two declarations, registrar review, correction/resubmission, and approval gate | Implemented (`dev-007`); PostgreSQL-backed workflow, race, restart, OpenAPI, and privacy tests |
 | Backend requirements baseline | Production-oriented requirements documentation | In Review (`dev-001`); pending Product / Government programme owner approval |
 | Frontend citizen foundation | React/Vite citizen landing, mock authentication, protected dashboard, localization, accessibility, and browser-test foundation | Implemented (`frontend-01`); frontend-only, integration deferred to GAP-018 |
 
 ## Active specs
 
 None. `dev-003-citizen-application-drafts`, `dev-004-submission-lifecycle`,
-`dev-005-secure-auth-sessions`, and `frontend-01-frontend` are complete.
+`dev-005-secure-auth-sessions`, `dev-007-document-evidence-workflow`, and `frontend-01-frontend` are complete.
 
 ## Package map
 
@@ -62,6 +64,7 @@ None. `dev-003-citizen-application-drafts`, `dev-004-submission-lifecycle`,
 | `backend/src/main/java/com/automarriage/api/ApiExceptionHandler.java` | Stable draft and request error handling |
 | `backend/src/main/java/com/automarriage/submission/` | Submission readiness, transactional orchestration, and replay-safe errors |
 | `backend/src/main/java/com/automarriage/lifecycle/` | Closed actor-aware lifecycle transition policy |
+| `backend/src/main/java/com/automarriage/evidence/` | Closed evidence/declaration policy, citizen metadata APIs, and registrar review |
 | `backend/src/main/java/com/automarriage/Application.java` | Spring Boot entry point |
 | `frontend/src/app/` | React bootstrap, providers, theme, routing, and protected-route composition |
 | `frontend/src/features/` | Public, authentication, and citizen dashboard feature UI/logic |
@@ -79,6 +82,7 @@ None. `dev-003-citizen-application-drafts`, `dev-004-submission-lifecycle`,
 - Deploying DEV-005 logs out the process-local-token prototype population once; durable DEV-005 sessions survive a backend context restart and can be revoked immediately.
 - Application PUT requires a quoted numeric `If-Match`; a missing header returns 428, a malformed header returns 400, and a stale version returns 409.
 - Production requirements must preserve human authority over approval and rejection.
+- Evidence endpoints never accept binary content, paths, URLs, or caller-selected storage references; DEV-007 is metadata workflow simulation, not legal verification.
 
 ## Intentional non-goals for the current prototype
 
@@ -94,6 +98,7 @@ None. `dev-003-citizen-application-drafts`, `dev-004-submission-lifecycle`,
 | Dev (`dev-003`) | Completed; `specs/dev-003-citizen-application-drafts/test-plan-dev.md` maps typed drafts, codec, persistence, API, concurrency, restart, and OpenAPI evidence. Central verification reports 41 tests with zero failures and zero errors. |
 | Dev (`dev-004`) | Completed; `specs/dev-004-submission-lifecycle/test-plan-dev.md` maps readiness, lifecycle, idempotency, concurrency, HTTP, restart, and OpenAPI evidence. |
 | Dev (`dev-005`) | Completed; `specs/dev-005-secure-auth-sessions/test-plan-dev.md` maps every authentication production type to PostgreSQL-backed tests. Full verification reports 141 tests with zero failures and zero errors. |
+| Dev (`dev-007`) | Completed; `specs/dev-007-document-evidence-workflow/test-plan-dev.md` maps evidence policy, persistence, APIs, lifecycle gates, concurrency, restart, privacy, and OpenAPI evidence. |
 | QA | Not selected for `dev-002`. |
 | Frontend Dev | Completed for `frontend-01`; 9 Vitest files/15 tests plus 8 Playwright functional/visual cases passed. |
 | Frontend QA | All 15 active frontend ACs map to 25 QA cases; automated browser/accessibility evidence exists, while manual screen-reader and government Telugu-copy approval remain external activities. |

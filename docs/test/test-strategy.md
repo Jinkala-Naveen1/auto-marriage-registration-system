@@ -18,10 +18,10 @@
 | Layer | Owner | Tools | Scope |
 |-------|-------|-------|-------|
 | Unit | Developer | JUnit 5, AssertJ, Mockito | Single class: validators, mappers, service logic |
-| Integration | Developer | Spring Boot Test, WireMock, embedded DB | Repository + DB, controller slices, event publishing |
+| Integration | Developer | Spring Boot Test, Testcontainers PostgreSQL, MockMvc | Repository + real schema, controllers, restart and transaction behavior |
 | Contract | Developer | Spring MVC Test + OpenAPI validation | API surface matches `docs/contracts/apis/public/API_Spec.yaml` (and `internal/` when present); Swagger annotations stay in sync |
 | QA / SDET | QA team | Framework-agnostic plans → TestNG (future) | AC-driven, black-box, based on PRD + contracts |
-| E2E | Out of scope | — | Not in this service repo |
+| E2E workflow | Developer | MockMvc + Testcontainers PostgreSQL | Complete citizen/registrar/certificate flows without external production services |
 
 ---
 
