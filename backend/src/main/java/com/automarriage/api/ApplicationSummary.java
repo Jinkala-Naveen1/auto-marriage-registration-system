@@ -2,13 +2,14 @@ package com.automarriage.api;
 
 import java.time.Instant;
 import java.util.UUID;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 public record ApplicationSummary(
-    UUID id,
-    String applicationNumber,
-    String status,
+    @Schema(requiredMode = Schema.RequiredMode.REQUIRED) UUID id,
+    @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String applicationNumber,
+    @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String status,
     String brideName,
     String groomName,
-    Instant updatedAt,
-    String nextAction,
-    long version) {}
+    @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant updatedAt,
+    @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String nextAction,
+    @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long version) {}

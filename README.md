@@ -1,6 +1,6 @@
 # Auto Marriage Registration System
 
-End-to-end prototype for citizen marriage-registration applications and registrar review, with Java/Spring backend, Flutter mobile client, and a frontend-only React citizen web foundation.
+End-to-end prototype for citizen marriage-registration applications and registrar review, with Java/Spring backend, Flutter mobile client, and an integrated React citizen web foundation.
 
 ## Included
 
@@ -13,7 +13,7 @@ End-to-end prototype for citizen marriage-registration applications and registra
 - Flutter Android-first mobile source
 - PostgreSQL and backend Docker environment
 - Automated backend integration tests and PowerShell smoke test
-- React/TypeScript/Vite citizen web foundation with English/Telugu, mock authentication, protected dashboard, accessibility checks, and Playwright coverage
+- React/TypeScript/Vite citizen web foundation with English/Telugu, backend authentication, protected dashboard, accessibility checks, and live Playwright coverage
 
 This prototype does **not** issue a legally valid marriage certificate. Aadhaar eKYC, digital signatures, payments, production SMS, biometrics, AI decisions, and government integrations require separate approvals and implementation.
 
@@ -146,16 +146,28 @@ For a physical device, replace `10.0.2.2` with the development computer's LAN IP
 
 ## Run citizen web frontend
 
-The web slice currently uses deterministic frontend mocks; it does not call the backend yet.
+Start the Compose backend first, then run Vite. Vite proxies `/api` and `/v3/api-docs` to
+`http://127.0.0.1:8080` by default.
 
 ```powershell
+docker compose up --build -d
 cd frontend
 npm install
 npm run dev
 npm run verify
+npm run e2e:integration
 ```
 
-See `frontend/README.md` for routes, localization, security boundaries, tests, and the deferred integration contract.
+Use `npm run api:generate` after exporting the running backend contract with
+`powershell -File scripts/export-openapi.ps1`. `npm run verify:integration` is the complete
+API-drift, compile, unit, build, deterministic-browser, and live-browser gate and assumes the
+Compose services are already healthy. Stop the stack with `docker compose down`; this preserves
+the named database volume.
+
+The fixed OTP `123456` is available only in the explicit local/test profile. The citizen
+application wizard remains a deliberate coming-soon boundary.
+
+See `frontend/README.md` for routes, localization, security boundaries, and test commands.
 
 ## Repository layout
 

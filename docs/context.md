@@ -29,8 +29,11 @@
 - Durable metadata-only evidence and declarations with optimistic citizen replacement, registrar review, correction invalidation/reconfirmation, and approval gates.
 - OpenAPI JSON at `/v3/api-docs`, verified against the typed draft and error schemas.
 - PostgreSQL-backed integration tests and a PowerShell smoke test.
-- Frontend citizen foundation under `frontend/`: responsive English/Telugu landing, mock mobile login/OTP, protected dashboard, logout, and application-wizard coming-soon boundary.
-- Frontend uses typed deterministic mocks only; backend/OpenAPI/HttpOnly-cookie integration is deferred to GAP-018.
+- Integrated frontend citizen foundation under `frontend/`: responsive English/Telugu landing,
+  backend OTP login, durable cookie session restoration, protected PostgreSQL-backed dashboard,
+  logout, localized recoverable errors, and application-wizard coming-soon boundary.
+- Generated OpenAPI types, stable frontend service models, credentialed requests, CSRF handling,
+  and live Playwright coverage resolve GAP-018.
 
 ## Functional areas — status
 
@@ -43,12 +46,14 @@
 | Secure authentication and sessions | Durable OTP challenges, browser cookie/CSRF sessions, mobile bearer sessions, revocation, expiry, and compatibility adapters | Implemented (`dev-005`); 141 backend tests pass against PostgreSQL 17 |
 | Document evidence workflow | Six-item metadata checklist, two declarations, registrar review, correction/resubmission, and approval gate | Implemented (`dev-007`); PostgreSQL-backed workflow, race, restart, OpenAPI, and privacy tests |
 | Backend requirements baseline | Production-oriented requirements documentation | In Review (`dev-001`); pending Product / Government programme owner approval |
-| Frontend citizen foundation | React/Vite citizen landing, mock authentication, protected dashboard, localization, accessibility, and browser-test foundation | Implemented (`frontend-01`); frontend-only, integration deferred to GAP-018 |
+| Frontend citizen foundation | React/Vite citizen landing, authentication, protected dashboard, localization, accessibility, and browser-test foundation | Implemented (`frontend-01`) and connected to the backend by `dev-006` |
+| Frontend-backend integration | Generated API contract, browser cookie/CSRF session, dashboard adapter, errors, and live E2E | Implemented (`dev-006`); GAP-018 resolved, citizen wizard remains deferred |
 
 ## Active specs
 
 None. `dev-003-citizen-application-drafts`, `dev-004-submission-lifecycle`,
-`dev-005-secure-auth-sessions`, `dev-007-document-evidence-workflow`, and `frontend-01-frontend` are complete.
+`dev-005-secure-auth-sessions`, `frontend-01-frontend`,
+`dev-006-frontend-backend-integration`, and `dev-007-document-evidence-workflow` are complete.
 
 ## Package map
 
@@ -68,9 +73,10 @@ None. `dev-003-citizen-application-drafts`, `dev-004-submission-lifecycle`,
 | `backend/src/main/java/com/automarriage/Application.java` | Spring Boot entry point |
 | `frontend/src/app/` | React bootstrap, providers, theme, routing, and protected-route composition |
 | `frontend/src/features/` | Public, authentication, and citizen dashboard feature UI/logic |
-| `frontend/src/api/` | Generated-client-compatible service ports, safe errors, and deterministic mock adapter |
+| `frontend/src/api/` | Generated OpenAPI contract, credentialed HTTP/CSRF client, backend adapters, stable service models, safe errors, and test mocks |
 | `frontend/src/i18n/` | Complete English/Telugu resources and locale switching |
 | `frontend/e2e/` | Desktop/mobile functional and visual Playwright coverage |
+| `frontend/e2e/live-integration.spec.ts` | Live Spring/PostgreSQL login, reload, dashboard, logout, cookie, and route-protection journey |
 
 ## Behavior pins
 
@@ -101,6 +107,7 @@ None. `dev-003-citizen-application-drafts`, `dev-004-submission-lifecycle`,
 | Dev (`dev-007`) | Completed; `specs/dev-007-document-evidence-workflow/test-plan-dev.md` maps evidence policy, persistence, APIs, lifecycle gates, concurrency, restart, privacy, and OpenAPI evidence. |
 | QA | Not selected for `dev-002`. |
 | Frontend Dev | Completed for `frontend-01`; 9 Vitest files/15 tests plus 8 Playwright functional/visual cases passed. |
+| Dev (`dev-006`) | Completed; 148 backend tests, 18 frontend files/62 tests, 8 deterministic Playwright cases, and 1 live integration journey passed. |
 | Frontend QA | All 15 active frontend ACs map to 25 QA cases; automated browser/accessibility evidence exists, while manual screen-reader and government Telugu-copy approval remain external activities. |
 
 ## SDLC entry points
