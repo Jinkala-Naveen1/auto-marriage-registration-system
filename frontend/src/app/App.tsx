@@ -1,8 +1,9 @@
-import { lazy, Suspense, useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo } from 'react'
 import { Alert, CircularProgress, Stack } from '@mui/material'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { createMockServices } from '../api/mockServices'
+import { createBackendServices } from '../api/backendServices'
+import type { Services } from '../api/services'
 import { AppProviders } from './providers/AppProviders'
 import { AppLayout } from '../components/layout/AppLayout'
 import { LandingPage } from '../features/public/LandingPage'
@@ -13,29 +14,31 @@ const VerifyOtpPage = lazy(() => import('../features/authentication/VerifyOtpPag
 const DashboardPage = lazy(() => import('../features/dashboard/DashboardPage').then((module) => ({ default: module.DashboardPage })))
 const ComingSoonPage = lazy(() => import('../features/public/ComingSoonPage').then((module) => ({ default: module.ComingSoonPage })))
 
-function ProtectedRoute({ authenticated, children }: { authenticated: boolean | null; children: React.ReactNode }) {
+import { useSessionController, type SessionPhase } from './session/useSessionController'
+
+function ProtectedRoute({ phase, children }: { phase: SessionPhase; children: React.ReactNode }) {
   const { t } = useTranslation()
-  if (authenticated === null) return <Stack direction="row" sx={{ gap: 2 }} role="status"><CircularProgress size={24} />{t('loading')}</Stack>
-  if (!authenticated) return <Navigate to="/login" replace />
+  if (phase === 'checking') return <Stack direction="row" sx={{ gap: 2 }} role="status"><CircularProgress size={24} />{t('loading')}</Stack>
+  if (phase === 'anonymous') return <Navigate to="/login" replace />
   return children
 }
 
-function AppRoutes() {
+function AppRoutes({ services }: { services: Services }) {
   const { t } = useTranslation()
-  const services = useMemo(() => createMockServices(), [])
-  const [authenticated, setAuthenticated] = useState<boolean | null>(false)
+  const session = useSessionController(services.authentication)
   return <AppErrorBoundary fallback={<Alert severity="error"><h1>{t('unknownError')}</h1></Alert>}><Suspense fallback={<Stack direction="row" sx={{ gap: 2 }} role="status"><CircularProgress size={24} />Loading…</Stack>}><Routes>
     <Route element={<AppLayout />}>
       <Route index element={<LandingPage />} />
       <Route path="login" element={<LoginPage services={services} />} />
-      <Route path="verify-otp" element={<VerifyOtpPage services={services} onAuthenticated={() => setAuthenticated(true)} />} />
-      <Route path="citizen/dashboard" element={<ProtectedRoute authenticated={authenticated}><DashboardPage services={services} onLogout={async () => { await services.authentication.logout(); setAuthenticated(false) }} /></ProtectedRoute>} />
-      <Route path="citizen/applications/new" element={<ProtectedRoute authenticated={authenticated}><ComingSoonPage /></ProtectedRoute>} />
+      <Route path="verify-otp" element={<VerifyOtpPage services={services} onAuthenticated={session.authenticated} />} />
+      <Route path="citizen/dashboard" element={<ProtectedRoute phase={session.phase}><DashboardPage services={services} onLogout={async () => { await services.authentication.logout(); session.unauthenticated() }} /></ProtectedRoute>} />
+      <Route path="citizen/applications/new" element={<ProtectedRoute phase={session.phase}><ComingSoonPage /></ProtectedRoute>} />
       <Route path="*" element={<Alert severity="warning">Page not found</Alert>} />
     </Route>
   </Routes></Suspense></AppErrorBoundary>
 }
 
-export function App() {
-  return <AppProviders><BrowserRouter><AppRoutes /></BrowserRouter></AppProviders>
+export function App({ services }: { services?: Services }) {
+  const runtimeServices = useMemo(() => services ?? createBackendServices(), [services])
+  return <AppProviders><BrowserRouter><AppRoutes services={runtimeServices} /></BrowserRouter></AppProviders>
 }
