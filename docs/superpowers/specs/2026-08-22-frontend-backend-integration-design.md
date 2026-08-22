@@ -1,8 +1,10 @@
 # DEV-006 Frontend–Backend Integration Design
 
-**Date:** 2026-08-22  
-**Status:** Approved in chat; awaiting written-spec review  
-**Delivery:** DEV-006  
+**Date:** 2026-08-22
+
+**Status:** Approved in chat; awaiting written-spec review
+
+**Delivery:** DEV-006
 
 ## Objective
 
