@@ -48,8 +48,8 @@ export interface ApplicationService {
   getStatus(id: string, signal?: AbortSignal): Promise<CitizenApplicationStatus>
   updateDraft(id: string, version: number, draft: CitizenDraft, signal?: AbortSignal): Promise<CitizenApplication>
   listEvidence(id: string, signal?: AbortSignal): Promise<EvidenceItem[]>
-  provideEvidence(id: string, type: EvidenceType, originalFilename: string,
-    expectedVersion: number, signal?: AbortSignal): Promise<EvidenceItem>
+  uploadEvidence(id: string, type: EvidenceType, file: File,
+    expectedVersion: number, signal?: AbortSignal): Promise<void>
   acceptDeclarations(id: string, signal?: AbortSignal): Promise<void>
   submit(id: string, version: number, idempotencyKey: string, signal?: AbortSignal): Promise<CitizenApplication>
 }

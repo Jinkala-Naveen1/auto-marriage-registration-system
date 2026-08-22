@@ -1,6 +1,6 @@
 import { Alert, Button, Checkbox, FormControlLabel, Paper, Stack, Typography } from '@mui/material'
 import { useEffect, useRef, useState } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { EVIDENCE_TYPES, type ApplicationService, type CitizenApplication } from '../../api/applicationModels'
 import type { WizardStep } from '../../api/applicationModels'
 import { BackendServiceError } from '../../api/http/apiClient'
@@ -18,7 +18,6 @@ export function ApplicationReviewStep({ application, applications, onPrevious, o
   onGoToStep?: (step: WizardStep) => void
 }) {
   const { t } = useTranslation()
-  const queryClient = useQueryClient()
   const evidence = useQuery({ queryKey: ['application-evidence', application.id], queryFn: async ({ signal }) => {
     try { return await applications.listEvidence(application.id, signal) }
     catch (error) {
@@ -61,17 +60,14 @@ export function ApplicationReviewStep({ application, applications, onPrevious, o
     const section = target === 'bride' ? t('wizardBride') : target === 'groom' ? t('wizardGroom') : target === 'marriage' ? t('wizardMarriage') : target === 'witnesses' ? t('wizardWitnesses') : t('wizardApplication')
     return section
   }
-  const saveEvidence = async (type: (typeof EVIDENCE_TYPES)[number], filename: string, version: number) => {
-    let saved
-    try { saved = await applications.provideEvidence(application.id, type, filename, version) }
+  const uploadEvidence = async (type: (typeof EVIDENCE_TYPES)[number], file: File, version: number) => {
+    try { await applications.uploadEvidence(application.id, type, file, version) }
     catch (error) {
       if (error instanceof BackendServiceError && error.status === 401) onUnauthenticated()
       if (error instanceof BackendServiceError && error.code === 'STALE_EVIDENCE_VERSION') await evidence.refetch()
       throw error
     }
-    queryClient.setQueryData(['application-evidence', application.id], (current: typeof evidence.data) => [
-      ...(current ?? []).filter((item) => item.type !== type), saved,
-    ])
+    await evidence.refetch()
   }
   const submit = async () => {
     setFailure(undefined); setViolations([]); setSubmitting(true)
@@ -100,7 +96,7 @@ export function ApplicationReviewStep({ application, applications, onPrevious, o
     {!draftReady && <Alert severity="error">{t('incompleteDraft')}</Alert>}
     {evidence.isPending && <Typography role="status">{t('loadingEvidence')}</Typography>}
     {evidence.isError && <Alert severity="error" action={<Button onClick={() => void evidence.refetch()}>{t('tryAgain')}</Button>}>{t('loadEvidenceError')}</Alert>}
-    {evidence.data && <EvidenceChecklist items={evidence.data} onSave={saveEvidence} />}
+    {evidence.data && <EvidenceChecklist items={evidence.data} onUpload={uploadEvidence} />}
     <Paper variant="outlined" sx={{ p: 3 }}><Stack>
       <Typography variant="h6">{t('requiredDeclarations')}</Typography>
       <FormControlLabel control={<Checkbox checked={accurate} onChange={(_, value) => setAccurate(value)} />} label={t('accurateDeclaration')} />

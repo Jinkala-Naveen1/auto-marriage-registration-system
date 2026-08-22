@@ -90,13 +90,17 @@ export function createBackendServices(client: ApiClient = apiClient): Services {
         if (result.error || !result.data) throwBackendError(result.response, result.error)
         return result.data.map(mapEvidence)
       },
-      async provideEvidence(id, type, originalFilename, expectedVersion, signal) {
-        const result = await execute(() => client.PUT('/api/applications/{applicationId}/evidence/{type}', {
-          params: { path: { applicationId: id, type } },
-          body: { originalFilename, expectedVersion }, signal,
+      async uploadEvidence(id, type, file, expectedVersion, signal) {
+        const documentClient = client as unknown as {
+          PUT(path: string, options: Record<string, unknown>): Promise<{ data?: unknown; error?: unknown; response: Response }>
+        }
+        const body = new FormData()
+        body.append('file', file)
+        const result = await execute(() => documentClient.PUT('/api/applications/{applicationId}/documents/{type}', {
+          params: { path: { applicationId: id, type }, query: { expectedVersion } }, body,
+          bodySerializer: (value: unknown) => value, signal,
         }))
-        if (result.error || !result.data) throwBackendError(result.response, result.error)
-        return mapEvidence(result.data)
+        if (result.error || !result.response.ok) throwBackendError(result.response, result.error)
       },
       async acceptDeclarations(id, signal) {
         const result = await execute(() => client.PUT('/api/applications/{applicationId}/declarations', {
