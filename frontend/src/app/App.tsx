@@ -33,8 +33,8 @@ function AppRoutes({ services }: { services: Services }) {
       <Route path="login" element={<LoginPage services={services} />} />
       <Route path="verify-otp" element={<VerifyOtpPage services={services} onAuthenticated={session.authenticated} />} />
       <Route path="citizen/dashboard" element={<ProtectedRoute phase={session.phase} onRetry={() => void session.restore()}><DashboardPage services={services} onLogout={async () => { await services.authentication.logout(); session.unauthenticated() }} onUnauthenticated={session.unauthenticated} /></ProtectedRoute>} />
-      <Route path="citizen/applications/new" element={<ProtectedRoute phase={session.phase} onRetry={() => void session.restore()}>{services.applications ? <ApplicationWizardPage applications={services.applications} mode="new" /> : <Alert severity="error">Application service unavailable</Alert>}</ProtectedRoute>} />
-      <Route path="citizen/applications/:applicationId/edit/:step" element={<ProtectedRoute phase={session.phase} onRetry={() => void session.restore()}>{services.applications ? <ApplicationWizardPage applications={services.applications} mode="edit" /> : <Alert severity="error">Application service unavailable</Alert>}</ProtectedRoute>} />
+      <Route path="citizen/applications/new" element={<ProtectedRoute phase={session.phase} onRetry={() => void session.restore()}>{services.applications ? <ApplicationWizardPage key="new-application" applications={services.applications} mode="new" /> : <Alert severity="error">Application service unavailable</Alert>}</ProtectedRoute>} />
+      <Route path="citizen/applications/:applicationId/edit/:step" element={<ProtectedRoute phase={session.phase} onRetry={() => void session.restore()}>{services.applications ? <ApplicationWizardPage key="edit-application" applications={services.applications} mode="edit" /> : <Alert severity="error">Application service unavailable</Alert>}</ProtectedRoute>} />
       <Route path="*" element={<Alert severity="warning">Page not found</Alert>} />
     </Route>
   </Routes></Suspense></AppErrorBoundary>
