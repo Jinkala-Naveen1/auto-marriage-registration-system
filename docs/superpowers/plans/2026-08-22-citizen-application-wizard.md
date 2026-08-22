@@ -44,6 +44,9 @@
 ### Task 1: Stable Application Service and Backend Adapter
 
 **Files:**
+- Modify: `scripts/export-openapi.ps1`
+- Modify: `frontend/src/api/generated/schema.d.ts` (regenerated from the live backend contract)
+- Modify: `frontend/src/api/generated/schema.contract.test.ts`
 - Create: `frontend/src/api/applicationModels.ts`
 - Modify: `frontend/src/api/services.ts`
 - Modify: `frontend/src/api/backendServices.ts`
@@ -81,13 +84,29 @@ it('submits with a quoted version and retained idempotency key', async () => {
 
 Also assert evidence requests contain only `originalFilename` and `expectedVersion`, declaration acceptance sends exactly both closed types, response versions are mapped, and backend errors use `throwBackendError`.
 
+Add a generated-contract assertion for the citizen evidence, declaration, and submit paths.
+
 - [ ] **Step 2: Run RED**
 
 Run: `npm run test:run -- src/api/applicationServices.test.ts`
 
 Expected: compilation fails because `applications` and the stable models do not exist.
 
-- [ ] **Step 3: Implement stable models and service port**
+- [ ] **Step 3: Regenerate the authoritative OpenAPI types**
+
+Extend `scripts/export-openapi.ps1` required paths with:
+
+```powershell
+'/api/applications/{applicationId}/evidence'
+'/api/applications/{applicationId}/evidence/{type}'
+'/api/applications/{applicationId}/declarations'
+```
+
+Start the backend with the local profile, export `/v3/api-docs` to `build/openapi.json`,
+then run `npm run api:generate`. Confirm the generated paths include citizen evidence,
+declarations, draft create/read/update, and submit.
+
+- [ ] **Step 4: Implement stable models and service port**
 
 Define the closed contracts:
 
@@ -115,16 +134,16 @@ export interface ApplicationService {
 
 Map generated `ApplicationResponse` and `EvidenceResponse` into stable models. Reject missing IDs, versions, or drafts through existing safe backend-error handling.
 
-- [ ] **Step 4: Run GREEN**
+- [ ] **Step 5: Run GREEN**
 
 Run: `npm run test:run -- src/api/applicationServices.test.ts src/api/backendServices.test.ts`
 
 Expected: all adapter tests pass.
 
-- [ ] **Step 5: Commit**
+- [ ] **Step 6: Commit**
 
 ```powershell
-git add frontend/src/api/applicationModels.ts frontend/src/api/services.ts frontend/src/api/backendServices.ts frontend/src/api/applicationServices.test.ts
+git add scripts/export-openapi.ps1 frontend/src/api/generated frontend/src/api/applicationModels.ts frontend/src/api/services.ts frontend/src/api/backendServices.ts frontend/src/api/applicationServices.test.ts
 git commit -m "feat: add citizen application service adapter"
 ```
 

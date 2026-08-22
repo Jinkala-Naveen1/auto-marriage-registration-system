@@ -2,6 +2,7 @@ import type { createApiClient } from './http/apiClient'
 import { apiClient, throwBackendError } from './http/apiClient'
 import { mapApplicationSummary, mapSession } from './backendMappers'
 import type { Services } from './services'
+import type { CitizenApplication, EvidenceItem } from './applicationModels'
 
 type ApiClient = ReturnType<typeof createApiClient>
 
@@ -50,5 +51,77 @@ export function createBackendServices(client: ApiClient = apiClient): Services {
         return { applications: result.data.map(mapApplicationSummary) }
       },
     },
+    applications: {
+      async createDraft(draft, signal) {
+        const result = await execute(() => client.POST('/api/applications', { body: draft, signal }))
+        if (result.error || !result.data) throwBackendError(result.response, result.error)
+        return mapApplication(result.data)
+      },
+      async getDraft(id, signal) {
+        const result = await execute(() => client.GET('/api/applications/{id}', {
+          params: { path: { id } }, signal,
+        }))
+        if (result.error || !result.data) throwBackendError(result.response, result.error)
+        return mapApplication(result.data)
+      },
+      async updateDraft(id, version, draft, signal) {
+        const result = await execute(() => client.PUT('/api/applications/{id}', {
+          params: { path: { id }, header: { 'If-Match': `"${version}"` } }, body: draft, signal,
+        }))
+        if (result.error || !result.data) throwBackendError(result.response, result.error)
+        return mapApplication(result.data)
+      },
+      async listEvidence(id, signal) {
+        const result = await execute(() => client.GET('/api/applications/{applicationId}/evidence', {
+          params: { path: { applicationId: id } }, signal,
+        }))
+        if (result.error || !result.data) throwBackendError(result.response, result.error)
+        return result.data.map(mapEvidence)
+      },
+      async provideEvidence(id, type, originalFilename, expectedVersion, signal) {
+        const result = await execute(() => client.PUT('/api/applications/{applicationId}/evidence/{type}', {
+          params: { path: { applicationId: id, type } },
+          body: { originalFilename, expectedVersion }, signal,
+        }))
+        if (result.error || !result.data) throwBackendError(result.response, result.error)
+        return mapEvidence(result.data)
+      },
+      async acceptDeclarations(id, signal) {
+        const result = await execute(() => client.PUT('/api/applications/{applicationId}/declarations', {
+          params: { path: { applicationId: id } },
+          body: { acceptedDeclarations: ['INFORMATION_ACCURATE', 'BOTH_PARTIES_CONSENT'] }, signal,
+        }))
+        if (result.error || !result.response.ok) throwBackendError(result.response, result.error)
+      },
+      async submit(id, version, idempotencyKey, signal) {
+        const result = await execute(() => client.POST('/api/applications/{id}/submit', {
+          params: { path: { id }, header: { 'If-Match': `"${version}"`, 'Idempotency-Key': idempotencyKey } }, signal,
+        }))
+        if (result.error || !result.data) throwBackendError(result.response, result.error)
+        return mapApplication(result.data)
+      },
+    },
   }
+}
+
+function mapApplication(value: Record<string, unknown>): CitizenApplication {
+  if (typeof value.id !== 'string' || typeof value.applicationNumber !== 'string'
+      || typeof value.status !== 'string' || typeof value.version !== 'number'
+      || typeof value.updatedAt !== 'string' || !value.draft || typeof value.draft !== 'object') {
+    throwBackendError(new Response(null, { status: 502 }), { code: 'INVALID_BACKEND_RESPONSE' })
+  }
+  return {
+    id: value.id, applicationNumber: value.applicationNumber, status: value.status,
+    draft: value.draft as CitizenApplication['draft'], version: value.version, updatedAt: value.updatedAt,
+  }
+}
+
+function mapEvidence(value: Record<string, unknown>): EvidenceItem {
+  if (typeof value.type !== 'string' || typeof value.originalFilename !== 'string'
+      || typeof value.reference !== 'string' || typeof value.status !== 'string'
+      || typeof value.version !== 'number' || typeof value.createdAt !== 'string'
+      || typeof value.updatedAt !== 'string') {
+    throwBackendError(new Response(null, { status: 502 }), { code: 'INVALID_BACKEND_RESPONSE' })
+  }
+  return value as EvidenceItem
 }

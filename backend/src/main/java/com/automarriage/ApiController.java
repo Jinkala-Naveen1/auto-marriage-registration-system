@@ -63,6 +63,8 @@ class ApiController {
   @GetMapping("/applications/{id}")
   @Operation(security = {@SecurityRequirement(name = "bearerAuth"), @SecurityRequirement(name = "sessionCookie")})
   @ApiResponses({
+      @ApiResponse(responseCode = "200", description = "Owned application draft",
+          content = @Content(schema = @Schema(implementation = ApplicationResponse.class))),
       @ApiResponse(responseCode = "401", description = "Authentication required or session unavailable",
           content = @Content(schema = @Schema(implementation = ApiError.class)))
   })
@@ -73,6 +75,8 @@ class ApiController {
       parameters = @Parameter(name = "X-CSRF-Token", in = ParameterIn.HEADER,
           description = "Required for cookie-authenticated requests; not required for bearer-only requests."))
   @ApiResponses({
+      @ApiResponse(responseCode = "200", description = "Application draft updated",
+          content = @Content(schema = @Schema(implementation = ApplicationResponse.class))),
       @ApiResponse(responseCode = "401", description = "Authentication required or session unavailable",
           content = @Content(schema = @Schema(implementation = ApiError.class))),
       @ApiResponse(responseCode = "403", description = "CSRF validation failed for cookie authentication",
