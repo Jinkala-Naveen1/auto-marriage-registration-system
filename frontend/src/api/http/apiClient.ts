@@ -43,13 +43,17 @@ function safeToken(value: unknown, maximum = 64): string | undefined {
     : undefined
 }
 
+function safeField(value: unknown): string | undefined {
+  return typeof value === 'string' && /^[A-Za-z0-9_.:[\]-]{1,128}$/.test(value) ? value : undefined
+}
+
 function safeValidationErrors(body: ErrorBody | undefined): SafeValidationError[] {
   if (!Array.isArray(body?.errors)) return []
   return body.errors.flatMap((value) => {
     if (!value || typeof value !== 'object') return []
     const item = value as Record<string, unknown>
     const code = safeToken(item.code)
-    const field = safeToken(item.field, 128)
+    const field = safeField(item.field)
     return code || field ? [{ code, field }] : []
   })
 }

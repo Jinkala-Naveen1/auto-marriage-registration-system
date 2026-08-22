@@ -43,7 +43,7 @@ test('links submission readiness violations back to the affected step', async ()
   const summary = await screen.findByRole('heading', { name: /items to correct/i })
   expect(summary.closest('[role="alert"]')).toHaveFocus()
   expect(screen.queryByText('bride.legalName')).not.toBeInTheDocument()
-  await user.click(screen.getByRole('button', { name: /bride details/i }))
+  await user.click(screen.getByRole('button', { name: /bride legal name/i }))
   expect(onGoToStep).toHaveBeenCalledWith('bride')
 })
 

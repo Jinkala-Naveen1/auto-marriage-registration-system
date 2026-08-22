@@ -36,6 +36,31 @@ export function ApplicationReviewStep({ application, applications, onPrevious, o
   const draftReady = finalDraftSchema.safeParse(application.draft).success
   const evidenceReady = EVIDENCE_TYPES.every((type) => evidence.data?.some((item) => item.type === type))
   useEffect(() => { if (violations.length > 0) violationsRef.current?.focus() }, [violations])
+  const violationLabel = (field: string, target: WizardStep) => {
+    const witnessMatch = field.match(/^witnesses\[(\d+)]/)
+    const party = target === 'bride' ? t('bride') : target === 'groom' ? t('groom')
+      : witnessMatch ? t('witness', { number: Number(witnessMatch[1]) + 1 }) : undefined
+    const leaf = field.split('.').at(-1)
+    if (leaf === 'legalName' && party) return t('legalName', { party })
+    if (leaf === 'dateOfBirth' && party) return t('dateOfBirth', { party })
+    if (leaf === 'mobileNumber' && party) return t('mobileNumber', { party })
+    if (field.endsWith('identity.type') && party) return t('identityType', { party })
+    if (field.endsWith('identity.value') && party) return t('identityValue', { party })
+    if (leaf === 'line1' && party) return t('addressLine1', { party })
+    if (leaf === 'line2' && party) return t('addressLine2', { party })
+    if ((leaf === 'city' || leaf === 'locality') && party) return t('city', { party })
+    if (leaf === 'state' && party) return t('state', { party })
+    if (leaf === 'postalCode' && party) return t('postalCode', { party })
+    if (leaf === 'applicationType') return t('applicationTypeLabel')
+    if (leaf === 'registrationOffice') return t('registrationOfficeLabel')
+    if (leaf === 'marriageDate') return t('marriageDate')
+    if (leaf === 'place') return t('marriagePlace')
+    if (leaf === 'venue') return t('marriageVenue')
+    if (leaf === 'category') return t('marriageCategory')
+    if (leaf === 'jurisdiction') return target === 'marriage' ? t('marriageJurisdiction') : t('jurisdictionLabel')
+    const section = target === 'bride' ? t('wizardBride') : target === 'groom' ? t('wizardGroom') : target === 'marriage' ? t('wizardMarriage') : target === 'witnesses' ? t('wizardWitnesses') : t('wizardApplication')
+    return `${section}: ${field}`
+  }
   const saveEvidence = async (type: (typeof EVIDENCE_TYPES)[number], filename: string, version: number) => {
     let saved
     try { saved = await applications.provideEvidence(application.id, type, filename, version) }
@@ -87,8 +112,7 @@ export function ApplicationReviewStep({ application, applications, onPrevious, o
       <Stack component="ul" sx={{ m: 0 }}>
         {violations.map((field) => {
           const target: WizardStep = field.startsWith('bride') ? 'bride' : field.startsWith('groom') ? 'groom' : field.startsWith('marriage') ? 'marriage' : field.startsWith('witness') ? 'witnesses' : 'application'
-          const label = target === 'bride' ? t('wizardBride') : target === 'groom' ? t('wizardGroom') : target === 'marriage' ? t('wizardMarriage') : target === 'witnesses' ? t('wizardWitnesses') : t('wizardApplication')
-          return <li key={field}><Button onClick={() => onGoToStep(target)}>{label}</Button></li>
+          return <li key={field}><Button onClick={() => onGoToStep(target)}>{violationLabel(field, target)}</Button></li>
         })}
       </Stack>
     </Alert>}
