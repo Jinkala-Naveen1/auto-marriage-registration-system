@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -36,14 +37,21 @@ public class EvidenceController {
   }
 
   @GetMapping("/applications/{applicationId}/evidence")
-  @SecurityRequirement(name = "bearerAuth")
-  @SecurityRequirement(name = "sessionCookie")
+  @Operation(summary = "List citizen evidence metadata",
+      security = {@SecurityRequirement(name = "bearerAuth"), @SecurityRequirement(name = "sessionCookie")})
+  @ApiResponses({
+      @ApiResponse(responseCode = "200", description = "Evidence metadata listed"),
+      @ApiResponse(responseCode = "401", description = "Authentication required", content = @Content(schema = @Schema(implementation = com.automarriage.api.ApiError.class))),
+      @ApiResponse(responseCode = "403", description = "Citizen role required", content = @Content(schema = @Schema(implementation = com.automarriage.api.ApiError.class))),
+      @ApiResponse(responseCode = "404", description = "Application not found", content = @Content(schema = @Schema(implementation = com.automarriage.api.ApiError.class)))
+  })
   List<EvidenceResponse> list(HttpServletRequest request, @PathVariable UUID applicationId) {
     return service.list(authentication.resolve(request), applicationId);
   }
 
   @PutMapping("/applications/{applicationId}/evidence/{type}")
   @ResponseStatus(HttpStatus.OK)
+  @Operation(summary = "Provide or replace citizen evidence metadata")
   @SecurityRequirement(name = "bearerAuth")
   @SecurityRequirement(name = "sessionCookie")
   @Parameter(name = "X-CSRF-Token", in = ParameterIn.HEADER,
@@ -52,10 +60,10 @@ public class EvidenceController {
       @ApiResponse(responseCode = "200", description = "Evidence metadata provided"),
       @ApiResponse(responseCode = "400", description = "Invalid evidence metadata",
           content = @Content(schema = @Schema(implementation = com.automarriage.api.ApiError.class))),
-      @ApiResponse(responseCode = "401", description = "Authentication required"),
-      @ApiResponse(responseCode = "403", description = "Citizen role and CSRF required"),
-      @ApiResponse(responseCode = "404", description = "Application not found"),
-      @ApiResponse(responseCode = "409", description = "Stale evidence version or application state conflict")
+      @ApiResponse(responseCode = "401", description = "Authentication required", content = @Content(schema = @Schema(implementation = com.automarriage.api.ApiError.class))),
+      @ApiResponse(responseCode = "403", description = "Citizen role and CSRF required", content = @Content(schema = @Schema(implementation = com.automarriage.api.ApiError.class))),
+      @ApiResponse(responseCode = "404", description = "Application not found", content = @Content(schema = @Schema(implementation = com.automarriage.api.ApiError.class))),
+      @ApiResponse(responseCode = "409", description = "Stale evidence version or application state conflict", content = @Content(schema = @Schema(implementation = com.automarriage.api.ApiError.class)))
   })
   EvidenceResponse provide(
       HttpServletRequest request,
@@ -67,6 +75,7 @@ public class EvidenceController {
 
   @PutMapping("/applications/{applicationId}/declarations")
   @ResponseStatus(HttpStatus.OK)
+  @Operation(summary = "Accept all required citizen declarations")
   @SecurityRequirement(name = "bearerAuth")
   @SecurityRequirement(name = "sessionCookie")
   @Parameter(name = "X-CSRF-Token", in = ParameterIn.HEADER,
@@ -75,10 +84,10 @@ public class EvidenceController {
       @ApiResponse(responseCode = "200", description = "Declarations accepted"),
       @ApiResponse(responseCode = "400", description = "Declarations must be accepted together",
           content = @Content(schema = @Schema(implementation = com.automarriage.api.ApiError.class))),
-      @ApiResponse(responseCode = "401", description = "Authentication required"),
-      @ApiResponse(responseCode = "403", description = "Citizen role and CSRF required"),
-      @ApiResponse(responseCode = "404", description = "Application not found"),
-      @ApiResponse(responseCode = "409", description = "Application state conflict")
+      @ApiResponse(responseCode = "401", description = "Authentication required", content = @Content(schema = @Schema(implementation = com.automarriage.api.ApiError.class))),
+      @ApiResponse(responseCode = "403", description = "Citizen role and CSRF required", content = @Content(schema = @Schema(implementation = com.automarriage.api.ApiError.class))),
+      @ApiResponse(responseCode = "404", description = "Application not found", content = @Content(schema = @Schema(implementation = com.automarriage.api.ApiError.class))),
+      @ApiResponse(responseCode = "409", description = "Application state conflict", content = @Content(schema = @Schema(implementation = com.automarriage.api.ApiError.class)))
   })
   List<DeclarationResponse> acceptDeclarations(
       HttpServletRequest request,
@@ -89,6 +98,7 @@ public class EvidenceController {
 
   @PostMapping("/registrar/applications/{applicationId}/evidence/{type}/review")
   @ResponseStatus(HttpStatus.OK)
+  @Operation(summary = "Review one submitted evidence item")
   @SecurityRequirement(name = "bearerAuth")
   @SecurityRequirement(name = "sessionCookie")
   @Parameter(name = "X-CSRF-Token", in = ParameterIn.HEADER,
@@ -97,10 +107,10 @@ public class EvidenceController {
       @ApiResponse(responseCode = "200", description = "Evidence reviewed"),
       @ApiResponse(responseCode = "400", description = "Invalid evidence review",
           content = @Content(schema = @Schema(implementation = com.automarriage.api.ApiError.class))),
-      @ApiResponse(responseCode = "401", description = "Authentication required"),
-      @ApiResponse(responseCode = "403", description = "Registrar role and CSRF required"),
-      @ApiResponse(responseCode = "404", description = "Application not found"),
-      @ApiResponse(responseCode = "409", description = "Stale evidence version or application state conflict")
+      @ApiResponse(responseCode = "401", description = "Authentication required", content = @Content(schema = @Schema(implementation = com.automarriage.api.ApiError.class))),
+      @ApiResponse(responseCode = "403", description = "Registrar role and CSRF required", content = @Content(schema = @Schema(implementation = com.automarriage.api.ApiError.class))),
+      @ApiResponse(responseCode = "404", description = "Application not found", content = @Content(schema = @Schema(implementation = com.automarriage.api.ApiError.class))),
+      @ApiResponse(responseCode = "409", description = "Stale evidence version or application state conflict", content = @Content(schema = @Schema(implementation = com.automarriage.api.ApiError.class)))
   })
   EvidenceResponse review(
       HttpServletRequest request,
