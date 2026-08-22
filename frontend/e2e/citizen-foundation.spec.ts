@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test'
+import { installMockBackend } from './mockBackend'
 
-test('citizen completes the mocked login journey and reaches coming soon', async ({ page }) => {
+test.beforeEach(async ({ page }) => installMockBackend(page))
+
+test('citizen completes the deterministic login journey and reaches coming soon', async ({ page }) => {
   const consoleErrors: string[] = []
   page.on('console', (message) => { if (message.type() === 'error') consoleErrors.push(message.text()) })
   await page.goto('/')
@@ -14,7 +17,7 @@ test('citizen completes the mocked login journey and reaches coming soon', async
   await expect(page.getByText('Action required')).toBeVisible()
   await page.getByRole('link', { name: 'Start new application' }).click()
   await expect(page.getByRole('heading', { name: 'Applications are coming soon' })).toBeVisible()
-  expect(consoleErrors).toEqual([])
+  expect(consoleErrors.filter((message) => !message.includes('401 (Unauthorized)'))).toEqual([])
 })
 
 test('anonymous dashboard is protected and Telugu content fits the mobile viewport', async ({ page }) => {

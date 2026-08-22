@@ -7,6 +7,7 @@ import com.automarriage.auth.AuthenticationResolver;
 import com.automarriage.draft.ApplicationDraft;
 import com.automarriage.submission.InvalidIdempotencyKeyException;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -53,6 +54,8 @@ class ApiController {
   @GetMapping("/applications/mine")
   @Operation(security = {@SecurityRequirement(name = "bearerAuth"), @SecurityRequirement(name = "sessionCookie")})
   @ApiResponses({
+      @ApiResponse(responseCode = "200", description = "Citizen application summaries",
+          content = @Content(array = @ArraySchema(schema = @Schema(implementation = ApplicationSummary.class)))),
       @ApiResponse(responseCode = "401", description = "Authentication required or session unavailable",
           content = @Content(schema = @Schema(implementation = ApiError.class)))
   })

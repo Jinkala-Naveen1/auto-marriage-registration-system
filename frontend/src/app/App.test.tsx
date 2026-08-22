@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test } from 'vitest'
 import { App } from './App'
+import { createMockServices } from '../api/mockServices'
 
 beforeEach(() => {
   window.history.pushState({}, '', '/')
@@ -10,7 +11,7 @@ beforeEach(() => {
 
 test('completes the mocked citizen journey and opens the coming-soon boundary', async () => {
   const user = userEvent.setup()
-  render(<App />)
+  render(<App services={createMockServices()} />)
   expect(screen.getByRole('heading', { name: /^marriage registration services$/i })).toBeInTheDocument()
   await user.click(screen.getByRole('link', { name: /citizen login/i }))
   await user.type(await screen.findByLabelText(/mobile number/i), '9876543210')
@@ -34,7 +35,7 @@ test('completes the mocked citizen journey and opens the coming-soon boundary', 
 
 test('switches delivered content to Telugu', async () => {
   const user = userEvent.setup()
-  render(<App />)
+  render(<App services={createMockServices()} />)
   await user.click(screen.getByRole('button', { name: /తెలుగు/i }))
   expect(screen.getByRole('heading', { name: /వివాహ నమోదు సేవలు/i })).toBeInTheDocument()
 })
