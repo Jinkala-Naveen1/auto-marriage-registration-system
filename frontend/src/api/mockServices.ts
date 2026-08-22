@@ -1,10 +1,15 @@
 import type { Services, SessionState } from './services'
+import { emptyDraftFixture } from './applicationModels'
 
 export type MockScenario = 'dashboard-action-required' | 'dashboard-empty'
 
 export function createMockServices(scenario: MockScenario = 'dashboard-action-required'): Services {
   let session: SessionState = { kind: 'anonymous' }
   let challenge = ''
+  const draft = {
+    id: '00000000-0000-0000-0000-000000000042', applicationNumber: 'TS-MRG-2026-000042',
+    status: 'DRAFT', draft: emptyDraftFixture(), version: 1, updatedAt: '2026-08-22T10:00:00Z',
+  }
 
   return {
     authentication: {
@@ -27,6 +32,15 @@ export function createMockServices(scenario: MockScenario = 'dashboard-action-re
           { applicationId: 'draft-1', applicationNumber: 'TS-MRG-2026-000001', applicationType: 'Marriage registration', partyNames: 'Meera & Arjun', status: 'submitted', lastUpdatedAt: '2026-08-08T12:00:00Z', nextAction: 'wait' },
         ] }
       },
+    },
+    applications: {
+      async createDraft() { return draft }, async getDraft() { return draft },
+      async updateDraft() { return draft }, async listEvidence() { return [] },
+      async provideEvidence(_id, type, originalFilename) {
+        return { type, originalFilename, reference: 'mock-reference', status: 'PROVIDED', version: 1,
+          createdAt: draft.updatedAt, updatedAt: draft.updatedAt }
+      },
+      async acceptDeclarations() {}, async submit() { return { ...draft, status: 'SUBMITTED' } },
     },
   }
 }
