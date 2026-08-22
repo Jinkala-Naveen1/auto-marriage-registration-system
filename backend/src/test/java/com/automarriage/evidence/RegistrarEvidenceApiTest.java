@@ -96,6 +96,20 @@ class RegistrarEvidenceApiTest extends PostgresIntegrationTest {
   }
 
   @Test
+  void invalidReviewEvidenceTypeReturnsTheStableEvidenceError() throws Exception {
+    var citizen = mobileLogin("9777777796");
+    var registrar = mobileLogin("9000000000");
+    var application = submittedApplicationWithBrideEvidence(citizen.userId());
+
+    mockMvc.perform(post("/api/registrar/applications/{id}/evidence/NOT_A_TYPE/review", application.id())
+            .header(HttpHeaders.AUTHORIZATION, registrar.authorization())
+            .contentType(APPLICATION_JSON)
+            .content("{\"status\":\"ACCEPTED\",\"expectedVersion\":1}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("EVIDENCE_TYPE_INVALID"));
+  }
+
+  @Test
   void correctionDecisionRequiresAReviewedCorrectionAndLeavesDeclarationsIntactOnFailure()
       throws Exception {
     var citizen = mobileLogin("9777777793");

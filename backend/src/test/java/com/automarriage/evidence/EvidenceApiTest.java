@@ -104,7 +104,8 @@ class EvidenceApiTest extends PostgresIntegrationTest {
             .header(HttpHeaders.AUTHORIZATION, citizen.authorization())
             .contentType(APPLICATION_JSON)
             .content("{\"originalFilename\":\"bride-id.pdf\",\"expectedVersion\":0}"))
-        .andExpect(status().isBadRequest());
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("EVIDENCE_TYPE_INVALID"));
     mockMvc.perform(put("/api/applications/{id}/evidence/BRIDE_IDENTITY", applicationId)
             .header(HttpHeaders.AUTHORIZATION, citizen.authorization())
             .contentType(APPLICATION_JSON)

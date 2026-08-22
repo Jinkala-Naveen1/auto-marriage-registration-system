@@ -81,6 +81,29 @@ class JdbcEvidenceRepositoryTest extends PostgresIntegrationTest {
   }
 
   @Test
+  void correctingEvidenceInvalidatesDeclarationsAcceptedBeforeTheReplacement() {
+    var created = repository.provide(applicationId, BRIDE_IDENTITY,
+        "bride-id.pdf", "demo-ref-1", 0, NOW);
+    transition("SUBMITTED");
+    repository.review(applicationId, BRIDE_IDENTITY, CORRECTION_REQUIRED,
+        "Replace it", created.version(), NOW.plusSeconds(1));
+    transition("CORRECTION_REQUESTED");
+    var citizenId = applications.findById(applicationId).orElseThrow().ownerId();
+    for (var declaration : DeclarationType.required()) {
+      jdbc.update("insert into application_declarations "
+              + "(application_id, declaration_type, accepted_by, accepted_at, version) values (?, ?, ?, ?, 1)",
+          applicationId, declaration.name(), citizenId, java.sql.Timestamp.from(NOW.plusSeconds(2)));
+    }
+
+    repository.provide(applicationId, BRIDE_IDENTITY,
+        "bride-id-corrected.pdf", "demo-ref-2", 2, NOW.plusSeconds(3));
+
+    assertThat(jdbc.queryForObject(
+        "select count(*) from application_declarations where application_id = ?", Integer.class,
+        applicationId)).isZero();
+  }
+
+  @Test
   void registrarReviewsOnlySubmittedEvidenceWithAnExpectedVersion() {
     var created = repository.provide(applicationId, BRIDE_IDENTITY,
         "bride-id.pdf", "demo-ref-1", 0, NOW);

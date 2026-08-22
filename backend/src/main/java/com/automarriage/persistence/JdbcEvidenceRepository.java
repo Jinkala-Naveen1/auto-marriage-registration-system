@@ -60,6 +60,9 @@ public class JdbcEvidenceRepository implements EvidenceRepository {
     if (changed != 1) {
       classifyCitizenMutation(applicationId, type, expectedVersion);
     }
+    jdbc.update("delete from application_declarations where application_id = ? and exists "
+            + "(select 1 from marriage_applications where id = ? and status = 'CORRECTION_REQUESTED')",
+        applicationId, applicationId);
     return require(applicationId, type);
   }
 
