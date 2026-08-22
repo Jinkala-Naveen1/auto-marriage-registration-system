@@ -74,6 +74,11 @@ class PersistenceRestartTest extends PostgresIntegrationTest {
       assertThat(store.verify(verificationCode))
           .containsEntry("applicationId", applicationId)
           .containsEntry("verificationCode", verificationCode);
+      assertThat(second.getBean(com.automarriage.evidence.EvidenceRepository.class)
+          .findAll(java.util.UUID.fromString(applicationId))).hasSize(6)
+          .allMatch(item -> item.status() == com.automarriage.evidence.EvidenceStatus.ACCEPTED);
+      assertThat(second.getBean(com.automarriage.evidence.DeclarationRepository.class)
+          .findAll(java.util.UUID.fromString(applicationId))).hasSize(2);
     }
   }
 
