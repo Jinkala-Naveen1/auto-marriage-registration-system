@@ -1,4 +1,7 @@
 import { expect, test } from '@playwright/test'
+import { installMockBackend } from './mockBackend'
+
+test.beforeEach(async ({ page }) => installMockBackend(page))
 
 test('landing page English visual baseline', async ({ page }) => {
   await page.goto('/')
