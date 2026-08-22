@@ -16,6 +16,9 @@ $requiredPaths = @(
   '/api/auth/session',
   '/api/auth/logout',
   '/api/applications/mine'
+  '/api/applications/{applicationId}/evidence'
+  '/api/applications/{applicationId}/evidence/{type}'
+  '/api/applications/{applicationId}/declarations'
 )
 
 $document = Invoke-RestMethod -Uri $Uri -ErrorAction Stop

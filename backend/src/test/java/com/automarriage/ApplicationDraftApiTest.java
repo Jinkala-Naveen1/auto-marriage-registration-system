@@ -54,6 +54,16 @@ class ApplicationDraftApiTest extends PostgresIntegrationTest {
   }
 
   @Test
+  void incompleteDraftCanBeCreatedAndCompletedAcrossWizardSteps() throws Exception {
+    mockMvc.perform(post("/api/applications")
+            .header("Authorization", login("9777777799"))
+            .contentType(APPLICATION_JSON)
+            .content("{\"schemaVersion\":1,\"bride\":{\"legalName\":\"\",\"mobileNumber\":\"\"},\"groom\":{\"legalName\":\"\",\"mobileNumber\":\"\"},\"witnesses\":[]}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("DRAFT"));
+  }
+
+  @Test
   void invalidSuppliedValueReturnsStableFieldErrors() throws Exception {
     mockMvc.perform(post("/api/applications")
             .header("Authorization", login("9777777703"))

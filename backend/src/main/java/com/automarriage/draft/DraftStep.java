@@ -5,5 +5,6 @@ public enum DraftStep {
   BRIDE,
   GROOM,
   MARRIAGE,
-  WITNESSES
+  WITNESSES,
+  REVIEW
 }

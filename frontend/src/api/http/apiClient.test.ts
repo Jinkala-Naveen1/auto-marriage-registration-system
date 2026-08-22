@@ -66,4 +66,25 @@ describe('throwBackendError', () => {
     const aborted = new DOMException('The operation was aborted', 'AbortError')
     expect(() => throwBackendError(undefined, undefined, aborted)).toThrow(aborted)
   })
+
+  test('preserves safe indexed witness field paths', () => {
+    try {
+      throwBackendError(new Response(null, { status: 400 }), {
+        code: 'SUBMISSION_NOT_READY', errors: [{ code: 'REQUIRED', field: 'witnesses[0].legalName' }],
+      })
+    } catch (error) {
+      expect(error).toMatchObject({ validationErrors: [{ code: 'REQUIRED', field: 'witnesses[0].legalName' }] })
+    }
+  })
+
+  test('drops unknown backend field tokens instead of exposing them', () => {
+    try {
+      throwBackendError(new Response(null, { status: 400 }), {
+        code: 'SUBMISSION_NOT_READY', errors: [{ code: 'REQUIRED', field: 'otp-123456' }],
+      })
+    } catch (error) {
+      expect(error).toMatchObject({ validationErrors: [{ code: 'REQUIRED', field: undefined }] })
+      expect(JSON.stringify(error)).not.toContain('123456')
+    }
+  })
 })

@@ -9,7 +9,7 @@ beforeEach(() => {
   window.localStorage.clear()
 })
 
-test('completes the mocked citizen journey and opens the coming-soon boundary', async () => {
+test('completes the mocked citizen journey and opens the application wizard', async () => {
   const user = userEvent.setup()
   render(<App services={createMockServices()} />)
   expect(screen.getByRole('heading', { name: /^marriage registration services$/i })).toBeInTheDocument()
@@ -30,7 +30,7 @@ test('completes the mocked citizen journey and opens the coming-soon boundary', 
   await user.click(screen.getByRole('button', { name: /verify and continue/i }))
   expect(await screen.findByRole('heading', { name: /citizen dashboard/i })).toBeInTheDocument()
   await user.click(screen.getByRole('link', { name: /start new application/i }))
-  expect(await screen.findByRole('heading', { name: /applications are coming soon/i })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: /application details/i })).toBeInTheDocument()
 })
 
 test('switches delivered content to Telugu', async () => {

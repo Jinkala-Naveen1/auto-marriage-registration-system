@@ -7,6 +7,12 @@ type CanonicalPath =
   | '/api/auth/session'
   | '/api/auth/logout'
   | '/api/applications/mine'
+  | '/api/applications'
+  | '/api/applications/{id}'
+  | '/api/applications/{id}/submit'
+  | '/api/applications/{applicationId}/evidence'
+  | '/api/applications/{applicationId}/evidence/{type}'
+  | '/api/applications/{applicationId}/declarations'
 
 type CanonicalPathsPresent = Exclude<CanonicalPath, keyof paths> extends never ? true : false
 type ChallengeRequest = components['schemas']['ChallengeRequest']
@@ -47,5 +53,16 @@ describe('generated OpenAPI contract', () => {
       message?: string
       errors?: Array<{ code?: string; field?: string; message?: string }>
     }>()
+  })
+
+  it('exposes the complete citizen application workflow contract', () => {
+    expectTypeOf<CanonicalPathsPresent>().toEqualTypeOf<true>()
+    expectTypeOf<paths['/api/applications']['post']>().not.toBeNever()
+    expectTypeOf<paths['/api/applications/{id}']['get']>().not.toBeNever()
+    expectTypeOf<paths['/api/applications/{id}']['put']>().not.toBeNever()
+    expectTypeOf<paths['/api/applications/{id}/submit']['post']>().not.toBeNever()
+    expectTypeOf<paths['/api/applications/{applicationId}/evidence']['get']>().not.toBeNever()
+    expectTypeOf<paths['/api/applications/{applicationId}/evidence/{type}']['put']>().not.toBeNever()
+    expectTypeOf<paths['/api/applications/{applicationId}/declarations']['put']>().not.toBeNever()
   })
 })

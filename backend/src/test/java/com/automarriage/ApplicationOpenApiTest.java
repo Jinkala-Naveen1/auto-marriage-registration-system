@@ -108,6 +108,16 @@ class ApplicationOpenApiTest extends PostgresIntegrationTest {
   }
 
   @Test
+  void openApiPublishesDraftReadAndUpdateSuccessSchemas() throws Exception {
+    mockMvc.perform(get("/v3/api-docs"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.paths['/api/applications/{id}'].get.responses['200'].content.*.schema['$ref']")
+            .value("#/components/schemas/ApplicationResponse"))
+        .andExpect(jsonPath("$.paths['/api/applications/{id}'].put.responses['200'].content.*.schema['$ref']")
+            .value("#/components/schemas/ApplicationResponse"));
+  }
+
+  @Test
   void openApiPublishesPrivacySafeEvidenceWorkflowContract() throws Exception {
     mockMvc.perform(get("/v3/api-docs"))
         .andExpect(status().isOk())

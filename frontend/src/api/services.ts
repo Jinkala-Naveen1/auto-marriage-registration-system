@@ -14,6 +14,7 @@ export type CitizenApplicationSummary = {
   status: ApplicationStatus
   lastUpdatedAt: string
   nextAction: NextAction
+  currentStep?: import('./applicationModels').WizardStep
 }
 
 export interface AuthenticationService {
@@ -27,4 +28,9 @@ export interface CitizenDashboardService {
   getDashboard(signal?: AbortSignal): Promise<{ applications: CitizenApplicationSummary[] }>
 }
 
-export type Services = { authentication: AuthenticationService; dashboard: CitizenDashboardService }
+export type Services = {
+  authentication: AuthenticationService
+  dashboard: CitizenDashboardService
+  applications?: ApplicationService
+}
+import type { ApplicationService } from './applicationModels'

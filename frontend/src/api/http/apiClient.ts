@@ -43,13 +43,20 @@ function safeToken(value: unknown, maximum = 64): string | undefined {
     : undefined
 }
 
+function safeField(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined
+  const knownField = /^(?:application\.(?:applicationType|jurisdiction|registrationOffice)|(?:bride|groom)\.(?:legalName|dateOfBirth|mobileNumber|identity\.(?:type|value)|address\.(?:line1|line2|locality|city|district|state|postalCode))|marriage\.(?:marriageDate|place|venue|category|jurisdiction)|witnesses)$/
+  const witnessField = /^witnesses\[(?:[0-9]|[1-9][0-9])]\.(?:legalName|mobileNumber|identity\.(?:type|value)|address\.(?:line1|line2|locality|city|district|state|postalCode))$/
+  return knownField.test(value) || witnessField.test(value) ? value : undefined
+}
+
 function safeValidationErrors(body: ErrorBody | undefined): SafeValidationError[] {
   if (!Array.isArray(body?.errors)) return []
   return body.errors.flatMap((value) => {
     if (!value || typeof value !== 'object') return []
     const item = value as Record<string, unknown>
     const code = safeToken(item.code)
-    const field = safeToken(item.field, 128)
+    const field = safeField(item.field)
     return code || field ? [{ code, field }] : []
   })
 }

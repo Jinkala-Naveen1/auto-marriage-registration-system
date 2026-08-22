@@ -12,7 +12,7 @@ import { AppErrorBoundary } from '../components/feedback/AppErrorBoundary'
 const LoginPage = lazy(() => import('../features/authentication/LoginPage').then((module) => ({ default: module.LoginPage })))
 const VerifyOtpPage = lazy(() => import('../features/authentication/VerifyOtpPage').then((module) => ({ default: module.VerifyOtpPage })))
 const DashboardPage = lazy(() => import('../features/dashboard/DashboardPage').then((module) => ({ default: module.DashboardPage })))
-const ComingSoonPage = lazy(() => import('../features/public/ComingSoonPage').then((module) => ({ default: module.ComingSoonPage })))
+const ApplicationWizardPage = lazy(() => import('../features/applications/ApplicationWizardPage').then((module) => ({ default: module.ApplicationWizardPage })))
 
 import { useSessionController, type SessionPhase } from './session/useSessionController'
 
@@ -33,7 +33,8 @@ function AppRoutes({ services }: { services: Services }) {
       <Route path="login" element={<LoginPage services={services} />} />
       <Route path="verify-otp" element={<VerifyOtpPage services={services} onAuthenticated={session.authenticated} />} />
       <Route path="citizen/dashboard" element={<ProtectedRoute phase={session.phase} onRetry={() => void session.restore()}><DashboardPage services={services} onLogout={async () => { await services.authentication.logout(); session.unauthenticated() }} onUnauthenticated={session.unauthenticated} /></ProtectedRoute>} />
-      <Route path="citizen/applications/new" element={<ProtectedRoute phase={session.phase} onRetry={() => void session.restore()}><ComingSoonPage /></ProtectedRoute>} />
+      <Route path="citizen/applications/new" element={<ProtectedRoute phase={session.phase} onRetry={() => void session.restore()}>{services.applications ? <ApplicationWizardPage key="new-application" applications={services.applications} mode="new" onUnauthenticated={session.unauthenticated} /> : <Alert severity="error">Application service unavailable</Alert>}</ProtectedRoute>} />
+      <Route path="citizen/applications/:applicationId/edit/:step" element={<ProtectedRoute phase={session.phase} onRetry={() => void session.restore()}>{services.applications ? <ApplicationWizardPage key="edit-application" applications={services.applications} mode="edit" onUnauthenticated={session.unauthenticated} /> : <Alert severity="error">Application service unavailable</Alert>}</ProtectedRoute>} />
       <Route path="*" element={<Alert severity="warning">Page not found</Alert>} />
     </Route>
   </Routes></Suspense></AppErrorBoundary>

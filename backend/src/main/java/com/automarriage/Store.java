@@ -86,7 +86,7 @@ class Store {
 
   ApplicationResponse create(User owner, ApplicationDraft draft) {
     requireRole(owner, "CITIZEN");
-    validate(draft);
+    validateForSave(draft);
     return response(applicationRepository.create(
         user(owner), new ApplicationPayload(draft, Map.of()), Instant.now()));
   }
@@ -114,7 +114,7 @@ class Store {
       conflict("Application cannot be edited");
     }
     if (expectedVersion != current.version()) throw stale(new StaleApplicationVersionException());
-    validate(draft);
+    validateForSave(draft);
     var payload = new ApplicationPayload(draft, current.payload().retainedLegacy());
     try {
       return response(applicationRepository.updatePayload(
@@ -183,6 +183,11 @@ class Store {
     if (!violations.isEmpty()) throw new DraftValidationException(violations);
   }
 
+  private void validateForSave(ApplicationDraft draft) {
+    var violations = draftValidation.validateForSave(draft);
+    if (!violations.isEmpty()) throw new DraftValidationException(violations);
+  }
+
   private ApplicationRecord owned(User user, String id) {
     var app = find(id);
     requireOwnerIfCitizen(user, app);
@@ -227,7 +232,7 @@ class Store {
     String groom = draft.groom() == null ? null : draft.groom().legalName();
     return new ApplicationSummary(
         record.id(), record.applicationNumber(), record.status(), bride, groom, record.updatedAt(),
-        nextAction(record.status()), record.version());
+        nextAction(record.status()), draft.progress().currentStep().name(), record.version());
   }
 
   private static String nextAction(String status) {
