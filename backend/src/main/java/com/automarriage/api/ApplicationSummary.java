@@ -12,4 +12,5 @@ public record ApplicationSummary(
     String groomName,
     @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant updatedAt,
     @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String nextAction,
+    @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String currentStep,
     @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long version) {}

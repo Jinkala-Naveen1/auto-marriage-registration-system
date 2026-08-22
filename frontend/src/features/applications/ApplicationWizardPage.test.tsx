@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { describe, expect, test, vi } from 'vitest'
+import { StrictMode } from 'react'
 import { AppProviders } from '../../app/providers/AppProviders'
 import type { ApplicationService, CitizenApplication } from '../../api/applicationModels'
 import { completeDraft } from './applicationTestFixtures'
@@ -22,10 +23,10 @@ function service(overrides: Partial<ApplicationService> = {}): ApplicationServic
 function Location() { return <output data-testid="location">{useLocation().pathname}</output> }
 
 function renderWizard(initial: string, applications: ApplicationService) {
-  return render(<AppProviders><MemoryRouter initialEntries={[initial]}><Routes>
+  return render(<StrictMode><AppProviders><MemoryRouter initialEntries={[initial]}><Routes>
     <Route path="citizen/applications/new" element={<ApplicationWizardPage applications={applications} mode="new" />} />
     <Route path="citizen/applications/:applicationId/edit/:step" element={<><ApplicationWizardPage applications={applications} mode="edit" /><Location /></>} />
-  </Routes></MemoryRouter></AppProviders>)
+  </Routes></MemoryRouter></AppProviders></StrictMode>)
 }
 
 describe('application wizard routing', () => {

@@ -5,6 +5,7 @@ import { z } from 'zod'
 import type { components } from '../../api/generated/schema'
 import { marriageSchema } from './applicationSchemas'
 import { StepActions } from './StepActions'
+import { useTranslation } from 'react-i18next'
 
 type Values = z.infer<typeof marriageSchema>
 
@@ -13,17 +14,18 @@ export function MarriageDetailsStep({ value, onSave, onPrevious }: {
   onSave: (value: Values) => Promise<void>
   onPrevious: () => void
 }) {
+  const { t } = useTranslation()
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<Values>({
     resolver: zodResolver(marriageSchema),
     defaultValues: { marriageDate: value.marriageDate ?? '', place: value.place ?? '', venue: value.venue ?? '', category: value.category ?? '', jurisdiction: value.jurisdiction ?? '' },
   })
-  const help = (error: unknown) => error ? 'This field is required or invalid' : undefined
+  const help = (error: unknown) => error ? t('invalidField') : undefined
   return <Stack component="form" spacing={3} noValidate onSubmit={(event) => void handleSubmit(onSave)(event)}>
-    <TextField label="Marriage date" type="date" slotProps={{ inputLabel: { shrink: true } }} error={Boolean(errors.marriageDate)} helperText={help(errors.marriageDate)} {...register('marriageDate')} />
-    <TextField label="Marriage place" error={Boolean(errors.place)} helperText={help(errors.place)} {...register('place')} />
-    <TextField label="Marriage venue" error={Boolean(errors.venue)} helperText={help(errors.venue)} {...register('venue')} />
-    <TextField label="Marriage category" {...register('category')} />
-    <TextField label="Marriage jurisdiction" {...register('jurisdiction')} />
+    <TextField label={t('marriageDate')} type="date" slotProps={{ inputLabel: { shrink: true } }} error={Boolean(errors.marriageDate)} helperText={help(errors.marriageDate)} {...register('marriageDate')} />
+    <TextField label={t('marriagePlace')} error={Boolean(errors.place)} helperText={help(errors.place)} {...register('place')} />
+    <TextField label={t('marriageVenue')} error={Boolean(errors.venue)} helperText={help(errors.venue)} {...register('venue')} />
+    <TextField label={t('marriageCategory')} {...register('category')} />
+    <TextField label={t('marriageJurisdiction')} {...register('jurisdiction')} />
     <StepActions pending={isSubmitting} onPrevious={onPrevious} />
   </Stack>
 }

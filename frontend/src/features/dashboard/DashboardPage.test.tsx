@@ -56,11 +56,11 @@ test('links editable applications back to their saved wizard', async () => {
     authentication: {} as Services['authentication'],
     dashboard: { getDashboard: async () => ({ applications: [{
       applicationId: 'draft-42', applicationNumber: 'MAR-42', applicationType: 'Marriage registration',
-      status: 'draft', lastUpdatedAt: '2026-08-22T09:00:00Z', nextAction: 'continue',
+      status: 'draft', lastUpdatedAt: '2026-08-22T09:00:00Z', nextAction: 'continue', currentStep: 'witnesses',
     }] }) },
   })
   await waitFor(() => expect(screen.getAllByRole('link', { name: 'Continue editing' }).some((link) =>
-    link.getAttribute('href') === '/citizen/applications/draft-42/edit/application')).toBe(true))
+    link.getAttribute('href') === '/citizen/applications/draft-42/edit/witnesses')).toBe(true))
 })
 
 test('empty dashboard invites the citizen to start an application', async () => {

@@ -1,9 +1,10 @@
 import { Alert, Button, CircularProgress, Paper, Stack, Typography } from '@mui/material'
 import type { WizardStep } from '../../api/applicationModels'
+import { useTranslation } from 'react-i18next'
 
-export const STEP_LABELS: Record<WizardStep, string> = {
-  application: 'Application details', bride: 'Bride details', groom: 'Groom details',
-  marriage: 'Marriage details', witnesses: 'Witnesses', review: 'Review and submit',
+const STEP_KEYS: Record<WizardStep, string> = {
+  application: 'wizardApplication', bride: 'wizardBride', groom: 'wizardGroom',
+  marriage: 'wizardMarriage', witnesses: 'wizardWitnesses', review: 'wizardReview',
 }
 
 export function ApplicationWizardLayout({ step, loading = false, error, onRetry, children }: {
@@ -13,16 +14,18 @@ export function ApplicationWizardLayout({ step, loading = false, error, onRetry,
   onRetry?: () => void
   children?: React.ReactNode
 }) {
+  const { t } = useTranslation()
+  const labels = Object.fromEntries(Object.entries(STEP_KEYS).map(([value, key]) => [value, t(key)])) as Record<WizardStep, string>
   return <Stack spacing={3}>
-    <Typography component="h1" variant="h2">{STEP_LABELS[step]}</Typography>
-    <Paper component="nav" aria-label="Application steps" variant="outlined" sx={{ p: 2 }}>
+    <Typography component="h1" variant="h2">{labels[step]}</Typography>
+    <Paper component="nav" aria-label={t('applicationSteps')} variant="outlined" sx={{ p: 2 }}>
       <Stack component="ol" direction={{ xs: 'column', md: 'row' }} sx={{ m: 0, pl: 3, gap: 2 }}>
-        {(Object.entries(STEP_LABELS) as [WizardStep, string][]).map(([value, label]) =>
+        {(Object.entries(labels) as [WizardStep, string][]).map(([value, label]) =>
           <li key={value} aria-label={label} aria-current={value === step ? 'step' : undefined}>{label}</li>)}
       </Stack>
     </Paper>
-    {loading && <Stack direction="row" role="status" sx={{ gap: 2 }}><CircularProgress size={24} />Loading application…</Stack>}
-    {error && <Alert severity="error" action={onRetry && <Button onClick={onRetry}>Try again</Button>}>Unable to load the application.</Alert>}
+    {loading && <Stack direction="row" role="status" sx={{ gap: 2 }}><CircularProgress size={24} />{t('loadingApplication')}</Stack>}
+    {error && <Alert severity="error" action={onRetry && <Button onClick={onRetry}>{t('tryAgain')}</Button>}>{t('loadApplicationError')}</Alert>}
     {!loading && !error && children}
   </Stack>
 }

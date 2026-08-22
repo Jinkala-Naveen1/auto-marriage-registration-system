@@ -27,6 +27,17 @@ function mapNextAction(nextAction: string | undefined, status: ApplicationStatus
   return 'unknown'
 }
 
+function mapCurrentStep(step?: string): CitizenApplicationSummary['currentStep'] {
+  switch (step) {
+    case 'APPLICATION': return 'application'
+    case 'BRIDE': return 'bride'
+    case 'GROOM': return 'groom'
+    case 'MARRIAGE': return 'marriage'
+    case 'WITNESSES': return 'witnesses'
+    default: return undefined
+  }
+}
+
 export function mapApplicationSummary(summary: ApplicationSummary): CitizenApplicationSummary {
   if (!summary.id || !summary.applicationNumber || !summary.updatedAt
       || Number.isNaN(Date.parse(summary.updatedAt))) {
@@ -42,5 +53,6 @@ export function mapApplicationSummary(summary: ApplicationSummary): CitizenAppli
     status,
     lastUpdatedAt: summary.updatedAt,
     nextAction: mapNextAction(summary.nextAction, status),
+    ...(mapCurrentStep(summary.currentStep) ? { currentStep: mapCurrentStep(summary.currentStep) } : {}),
   }
 }

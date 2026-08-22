@@ -14,6 +14,7 @@ export type CitizenApplicationSummary = {
   status: ApplicationStatus
   lastUpdatedAt: string
   nextAction: NextAction
+  currentStep?: import('./applicationModels').WizardStep
 }
 
 export interface AuthenticationService {

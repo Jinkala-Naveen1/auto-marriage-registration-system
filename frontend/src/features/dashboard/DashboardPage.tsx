@@ -66,7 +66,7 @@ export function DashboardPage({ services, onLogout, onUnauthenticated }: { servi
           <Typography><strong>{t('lastUpdated')}:</strong> {new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(item.lastUpdatedAt))}</Typography>
           <Typography><strong>{t('nextAction')}:</strong> {t(actionKeys[item.nextAction])}</Typography>
           {(item.nextAction === 'continue' || item.nextAction === 'correct') &&
-            <Button component={Link} to={`/citizen/applications/${item.applicationId}/edit/application`} sx={{ alignSelf: 'flex-start' }}>
+            <Button component={Link} to={`/citizen/applications/${item.applicationId}/edit/${item.currentStep ?? 'application'}`} sx={{ alignSelf: 'flex-start' }}>
               {t(actionKeys[item.nextAction])}
             </Button>}
         </Stack></CardContent>

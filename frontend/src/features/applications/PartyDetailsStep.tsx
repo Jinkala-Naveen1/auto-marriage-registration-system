@@ -6,6 +6,7 @@ import { z } from 'zod'
 import type { components } from '../../api/generated/schema'
 import { partySchema } from './applicationSchemas'
 import { StepActions } from './StepActions'
+import { useTranslation } from 'react-i18next'
 
 type Values = z.infer<typeof partySchema>
 
@@ -15,7 +16,8 @@ export function PartyDetailsStep({ party, value, onSave, onPrevious }: {
   onSave: (value: Values) => Promise<void>
   onPrevious: () => void
 }) {
-  const prefix = party === 'bride' ? 'Bride' : 'Groom'
+  const { t } = useTranslation()
+  const prefix = t(party)
   const [failed, setFailed] = useState(false)
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<Values>({
     resolver: zodResolver(partySchema),
@@ -26,19 +28,19 @@ export function PartyDetailsStep({ party, value, onSave, onPrevious }: {
     },
   })
   const submit = handleSubmit(async (values) => { setFailed(false); try { await onSave(values) } catch { setFailed(true) } })
-  const message = (error: unknown) => error ? 'This field is required or invalid' : undefined
+  const message = (error: unknown) => error ? t('invalidField') : undefined
   return <Stack component="form" spacing={3} noValidate onSubmit={(event) => void submit(event)}>
-    {failed && <Alert severity="error">Unable to save. Your entries are still here; try again.</Alert>}
-    <TextField label={`${prefix} legal name`} error={Boolean(errors.legalName)} helperText={message(errors.legalName)} {...register('legalName')} />
-    <TextField label={`${prefix} date of birth`} type="date" slotProps={{ inputLabel: { shrink: true } }} error={Boolean(errors.dateOfBirth)} helperText={message(errors.dateOfBirth)} {...register('dateOfBirth')} />
-    <TextField label={`${prefix} mobile number`} error={Boolean(errors.mobileNumber)} helperText={errors.mobileNumber ? 'Mobile number must contain 10 digits' : undefined} slotProps={{ htmlInput: { inputMode: 'tel' } }} {...register('mobileNumber')} />
-    <TextField label={`${prefix} identity type`} {...register('identity.type')} />
-    <TextField label={`${prefix} identity value`} {...register('identity.value')} />
-    <TextField label={`${prefix} address line 1`} {...register('address.line1')} />
-    <TextField label={`${prefix} address line 2`} {...register('address.line2')} />
-    <TextField label={`${prefix} city`} {...register('address.city')} />
-    <TextField label={`${prefix} state`} {...register('address.state')} />
-    <TextField label={`${prefix} postal code`} {...register('address.postalCode')} />
+    {failed && <Alert severity="error">{t('saveError')}</Alert>}
+    <TextField label={t('legalName', { party: prefix })} error={Boolean(errors.legalName)} helperText={message(errors.legalName)} {...register('legalName')} />
+    <TextField label={t('dateOfBirth', { party: prefix })} type="date" slotProps={{ inputLabel: { shrink: true } }} error={Boolean(errors.dateOfBirth)} helperText={message(errors.dateOfBirth)} {...register('dateOfBirth')} />
+    <TextField label={t('mobileNumber', { party: prefix })} error={Boolean(errors.mobileNumber)} helperText={errors.mobileNumber ? t('mobileInvalid') : undefined} slotProps={{ htmlInput: { inputMode: 'tel' } }} {...register('mobileNumber')} />
+    <TextField label={t('identityType', { party: prefix })} {...register('identity.type')} />
+    <TextField label={t('identityValue', { party: prefix })} {...register('identity.value')} />
+    <TextField label={t('addressLine1', { party: prefix })} {...register('address.line1')} />
+    <TextField label={t('addressLine2', { party: prefix })} {...register('address.line2')} />
+    <TextField label={t('city', { party: prefix })} {...register('address.city')} />
+    <TextField label={t('state', { party: prefix })} {...register('address.state')} />
+    <TextField label={t('postalCode', { party: prefix })} {...register('address.postalCode')} />
     <StepActions pending={isSubmitting} onPrevious={onPrevious} />
   </Stack>
 }

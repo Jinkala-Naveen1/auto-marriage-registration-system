@@ -499,6 +499,7 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             nextAction: string;
+            currentStep: string;
             /** Format: int64 */
             version: number;
         };

@@ -11,7 +11,11 @@ test('witness step preserves two required rows and supports adding another', asy
   ]
   render(<WitnessesStep value={witnesses} onSave={save} onPrevious={vi.fn()} />)
   expect(screen.getAllByRole('group', { name: /witness \d/i })).toHaveLength(2)
+  await userEvent.click(screen.getByRole('button', { name: /save and continue/i }))
+  expect(save).toHaveBeenCalledOnce()
   await userEvent.click(screen.getByRole('button', { name: /add witness/i }))
   expect(screen.getAllByRole('group', { name: /witness \d/i })).toHaveLength(3)
   expect(screen.getAllByRole('button', { name: /remove witness/i })).toHaveLength(1)
+  expect(screen.getByLabelText(/witness 1 identity type/i)).toBeInTheDocument()
+  expect(screen.getByLabelText(/witness 1 address line 1/i)).toBeInTheDocument()
 })

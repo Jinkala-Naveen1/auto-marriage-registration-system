@@ -49,6 +49,38 @@ public final class DraftValidationService {
     return violations.stream().sorted(BY_FIELD_THEN_CODE).toList();
   }
 
+  public List<DraftViolation> validateForSave(ApplicationDraft draft) {
+    var completed = draft.progress().completedSections();
+    return validate(draft).stream().filter(violation -> {
+      var section = sectionFor(violation.field());
+      if (section != null && completed.contains(section)) return true;
+      if (violation.code().equals("NOT_BLANK") || violation.code().equals("NOT_NULL")) return false;
+      return !violation.code().equals("PATTERN") || !blankMobile(draft, violation.field());
+    }).toList();
+  }
+
+  private DraftSection sectionFor(String field) {
+    if (field.startsWith("application")) return DraftSection.APPLICATION;
+    if (field.startsWith("bride")) return DraftSection.BRIDE;
+    if (field.startsWith("groom")) return DraftSection.GROOM;
+    if (field.startsWith("marriage")) return DraftSection.MARRIAGE;
+    if (field.startsWith("witnesses")) return DraftSection.WITNESSES;
+    return null;
+  }
+
+  private boolean blankMobile(ApplicationDraft draft, String field) {
+    if (field.equals("bride.mobileNumber")) return draft.bride() == null || !isNonBlank(draft.bride().mobileNumber());
+    if (field.equals("groom.mobileNumber")) return draft.groom() == null || !isNonBlank(draft.groom().mobileNumber());
+    if (field.startsWith("witnesses[") && field.endsWith("].mobileNumber")) {
+      int end = field.indexOf(']');
+      try {
+        int index = Integer.parseInt(field.substring("witnesses[".length(), end));
+        return index >= draft.witnesses().size() || !isNonBlank(draft.witnesses().get(index).mobileNumber());
+      } catch (NumberFormatException ignored) { return false; }
+    }
+    return false;
+  }
+
   private void addDateViolations(List<DraftViolation> violations, PartyDraft party, String path,
       MarriageDetailsDraft marriage) {
     if (party == null || party.dateOfBirth() == null) {

@@ -39,8 +39,14 @@ test('citizen creates and submits a complete marriage application', async ({ pag
 
   await page.getByLabel('Witness 1 legal name').fill('Sita Devi')
   await page.getByLabel('Witness 1 mobile number').fill('9876543212')
+  await page.getByLabel('Witness 1 identity type').fill('AADHAAR')
+  await page.getByLabel('Witness 1 identity value').fill('WITNESS-1')
+  await page.getByLabel('Witness 1 address line 1').fill('Road 1')
   await page.getByLabel('Witness 2 legal name').fill('Arun Rao')
   await page.getByLabel('Witness 2 mobile number').fill('9876543213')
+  await page.getByLabel('Witness 2 identity type').fill('AADHAAR')
+  await page.getByLabel('Witness 2 identity value').fill('WITNESS-2')
+  await page.getByLabel('Witness 2 address line 1').fill('Road 2')
   await page.getByRole('button', { name: 'Save and continue' }).click()
 
   const filenames = ['bride-id.pdf', 'groom-id.pdf', 'bride-age.pdf', 'groom-age.pdf', 'address.pdf', 'marriage.pdf']

@@ -28,6 +28,7 @@ export async function installMockBackend(page: Page) {
       return route.fulfill({ json: [{
         id: 'draft-2', applicationNumber: 'TS-MRG-2026-000002', status: 'CORRECTION_REQUESTED',
         brideName: 'Anjali', groomName: 'Ravi', updatedAt: '2026-08-09T09:30:00Z', nextAction: 'CONTINUE_EDITING',
+        currentStep: 'MARRIAGE',
       }] })
     }
     if (path === '/api/applications' && request.method() === 'POST') {
