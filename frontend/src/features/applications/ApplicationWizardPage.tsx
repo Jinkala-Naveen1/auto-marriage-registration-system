@@ -9,6 +9,7 @@ import { ApplicationDetailsStep } from './ApplicationDetailsStep'
 import { PartyDetailsStep } from './PartyDetailsStep'
 import { MarriageDetailsStep } from './MarriageDetailsStep'
 import { WitnessesStep } from './WitnessesStep'
+import { ApplicationReviewStep } from './ApplicationReviewStep'
 
 export function ApplicationWizardPage({ applications, mode }: { applications: ApplicationService; mode: 'new' | 'edit' }) {
   const navigate = useNavigate()
@@ -54,6 +55,7 @@ export function ApplicationWizardPage({ applications, mode }: { applications: Ap
     {draft.data && step === 'groom' && <PartyDetailsStep party="groom" value={draft.data.draft.groom ?? { legalName: '' }} onSave={save} onPrevious={previous} />}
     {draft.data && step === 'marriage' && <MarriageDetailsStep value={draft.data.draft.marriage ?? {}} onSave={save} onPrevious={previous} />}
     {draft.data && step === 'witnesses' && <WitnessesStep value={draft.data.draft.witnesses ?? []} onSave={save} onPrevious={previous} />}
-    {draft.data && step === 'review' && <Alert severity="info">Draft {draft.data.applicationNumber} loaded. Continue this step.</Alert>}
+    {draft.data && step === 'review' && <ApplicationReviewStep application={draft.data} applications={applications} onPrevious={previous}
+      onSubmitted={() => navigate('/citizen/dashboard', { replace: true, state: { submitted: true } })} />}
   </ApplicationWizardLayout>
 }

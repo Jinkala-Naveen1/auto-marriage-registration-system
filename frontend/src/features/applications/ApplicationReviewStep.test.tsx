@@ -1,0 +1,28 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { expect, test, vi } from 'vitest'
+import { AppProviders } from '../../app/providers/AppProviders'
+import { EVIDENCE_TYPES, type ApplicationService, type CitizenApplication } from '../../api/applicationModels'
+import { completeDraft } from './applicationTestFixtures'
+import { ApplicationReviewStep } from './ApplicationReviewStep'
+
+const application: CitizenApplication = { id: 'app-1', applicationNumber: 'MAR-1', status: 'DRAFT', draft: completeDraft(), version: 7, updatedAt: '2026-08-22T10:00:00Z' }
+const items = EVIDENCE_TYPES.map((type) => ({ type, originalFilename: `${type}.pdf`, reference: `ref-${type}`, status: 'PROVIDED' as const, version: 1, createdAt: application.updatedAt, updatedAt: application.updatedAt }))
+
+test('requires both declarations before idempotent submission', async () => {
+  const applications: ApplicationService = {
+    createDraft: vi.fn(), getDraft: vi.fn(), updateDraft: vi.fn(), listEvidence: vi.fn(async () => items),
+    provideEvidence: vi.fn(), acceptDeclarations: vi.fn(async () => undefined), submit: vi.fn(async () => ({ ...application, status: 'SUBMITTED' })),
+  }
+  const submitted = vi.fn()
+  render(<AppProviders><ApplicationReviewStep application={application} applications={applications} onPrevious={vi.fn()} onSubmitted={submitted} /></AppProviders>)
+  const submit = await screen.findByRole('button', { name: /submit application/i })
+  expect(submit).toBeDisabled()
+  const user = userEvent.setup()
+  await user.click(screen.getByLabelText(/information is accurate/i))
+  await user.click(screen.getByLabelText(/both parties consent/i))
+  await user.click(submit)
+  expect(applications.acceptDeclarations).toHaveBeenCalledWith('app-1')
+  expect(applications.submit).toHaveBeenCalledWith('app-1', 7, expect.stringMatching(/^wizard-/))
+  expect(submitted).toHaveBeenCalledOnce()
+})
