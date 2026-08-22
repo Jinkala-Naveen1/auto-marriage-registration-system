@@ -31,7 +31,7 @@ function AppRoutes({ services }: { services: Services }) {
       <Route index element={<LandingPage />} />
       <Route path="login" element={<LoginPage services={services} />} />
       <Route path="verify-otp" element={<VerifyOtpPage services={services} onAuthenticated={session.authenticated} />} />
-      <Route path="citizen/dashboard" element={<ProtectedRoute phase={session.phase}><DashboardPage services={services} onLogout={async () => { await services.authentication.logout(); session.unauthenticated() }} /></ProtectedRoute>} />
+      <Route path="citizen/dashboard" element={<ProtectedRoute phase={session.phase}><DashboardPage services={services} onLogout={async () => { await services.authentication.logout(); session.unauthenticated() }} onUnauthenticated={session.unauthenticated} /></ProtectedRoute>} />
       <Route path="citizen/applications/new" element={<ProtectedRoute phase={session.phase}><ComingSoonPage /></ProtectedRoute>} />
       <Route path="*" element={<Alert severity="warning">Page not found</Alert>} />
     </Route>

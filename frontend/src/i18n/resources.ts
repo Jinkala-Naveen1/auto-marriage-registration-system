@@ -37,6 +37,8 @@ export const en = {
   tryAgain: 'Try again',
   unknownError: "We couldn't complete this action. Please try again.",
   invalidOtp: 'The one-time password is incorrect. Try again.',
+  rateLimited: 'Too many requests. Please wait and try again.',
+  networkError: 'Check your connection and try again.',
   'validation.mobile': 'Enter a valid 10-digit mobile number.',
   'validation.otp': 'Enter the 6-digit one-time password.',
 } as const
@@ -82,6 +84,8 @@ export const te: Record<TranslationKey, string> = {
   tryAgain: 'మళ్లీ ప్రయత్నించండి',
   unknownError: 'ఈ చర్యను పూర్తి చేయలేకపోయాము. దయచేసి మళ్లీ ప్రయత్నించండి.',
   invalidOtp: 'ఒకసారి ఉపయోగించే పాస్‌వర్డ్ తప్పు. మళ్లీ ప్రయత్నించండి.',
+  rateLimited: 'చాలా అభ్యర్థనలు వచ్చాయి. కొద్దిసేపు వేచి మళ్లీ ప్రయత్నించండి.',
+  networkError: 'మీ కనెక్షన్‌ను తనిఖీ చేసి మళ్లీ ప్రయత్నించండి.',
   'validation.mobile': 'చెల్లుబాటు అయ్యే 10 అంకెల మొబైల్ నంబర్‌ను నమోదు చేయండి.',
   'validation.otp': '6 అంకెల ఒకసారి ఉపయోగించే పాస్‌వర్డ్‌ను నమోదు చేయండి.',
 }
