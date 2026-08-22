@@ -74,16 +74,33 @@ type ApiClientOptions = {
   fetcher?: typeof fetch
   cookieSource?: () => string
   baseUrl?: string
+  timeoutMs?: number
 }
 
 export function createApiClient(options: ApiClientOptions = {}) {
   const runtimeEnvironment = (import.meta as ImportMeta & {
     env?: { VITE_API_BASE_URL?: string }
   }).env
+  const fetcher = options.fetcher ?? globalThis.fetch
+  const timeoutMs = options.timeoutMs ?? 15_000
+  const fetchWithDeadline: typeof fetch = async (input, init) => {
+    const request = input instanceof Request ? input : new Request(input, init)
+    const timeout = new AbortController()
+    const timer = globalThis.setTimeout(() => {
+      timeout.abort(new DOMException('Backend request timed out', 'TimeoutError'))
+    }, timeoutMs)
+    try {
+      return await fetcher(new Request(request, {
+        signal: AbortSignal.any([request.signal, timeout.signal]),
+      }))
+    } finally {
+      globalThis.clearTimeout(timer)
+    }
+  }
   const client = createClient<paths>({
     baseUrl: options.baseUrl ?? runtimeEnvironment?.VITE_API_BASE_URL ?? '',
     credentials: 'include',
-    fetch: options.fetcher,
+    fetch: fetchWithDeadline,
   })
   const cookieSource = options.cookieSource ?? (() => document.cookie)
   client.use({

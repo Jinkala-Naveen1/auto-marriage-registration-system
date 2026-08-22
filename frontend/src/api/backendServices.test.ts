@@ -71,4 +71,22 @@ describe('backend services', () => {
     }])))
     await expect(services.dashboard.getDashboard()).rejects.toMatchObject({ code: 'INVALID_BACKEND_RESPONSE' })
   })
+
+  test('owns a request deadline and exposes safe timeout recovery', async () => {
+    vi.useFakeTimers()
+    const fetcher = vi.fn<typeof fetch>((input) => new Promise((_resolve, reject) => {
+      const signal = (input as Request).signal
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+    }))
+    const services = createBackendServices(createApiClient({
+      fetcher, baseUrl: 'http://localhost', cookieSource: () => '', timeoutMs: 25,
+    }))
+
+    const request = services.dashboard.getDashboard()
+    const expectation = expect(request).rejects.toMatchObject({ timeout: true, network: false })
+    await vi.advanceTimersByTimeAsync(25)
+
+    await expectation
+    vi.useRealTimers()
+  })
 })
