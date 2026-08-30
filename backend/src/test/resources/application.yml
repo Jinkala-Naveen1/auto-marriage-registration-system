@@ -3,6 +3,12 @@ spring:
     active: test
 app:
   storage-dir: ${java.io.tmpdir}/auto-marriage-test
+  ocr:
+    storage-root: ${java.io.tmpdir}/auto-marriage-ocr-test
+    maximum-upload-bytes: 10485760
+    maximum-pdf-pages: 10
+    process-timeout: 5s
+    executable: tesseract
   auth:
     challenge-ttl: 5m
     maximum-attempts: 5
