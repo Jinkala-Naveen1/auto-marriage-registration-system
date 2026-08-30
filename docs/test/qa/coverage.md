@@ -78,3 +78,9 @@ An AC is **mapped** when it has:
 - Contract ref (if API-related) pointing to OpenAPI `operationId` + error code
 
 An AC is **deferred** when it is explicitly beyond the service boundary of `discount-management` (adjudication, settlement, SLA3 latency).
+## Local document OCR
+
+- Synthetic bride, groom, three-witness, and wedding-card PNG fixtures are readable and parsed against exact English values.
+- PNG/JPEG decoding, PDF rendering/page limits, Tesseract timeout/failure handling, parser confidence states, ownership, persistence, stale confirmation, and duplicate-confirmation idempotency have automated coverage.
+- The Compose backend image builds with Tesseract 5.5 and the English language pack; the bride fixture was also extracted directly inside the built image.
+- OCR candidates never mutate a draft until an owning citizen submits reviewed fields with `If-Match` optimistic locking.

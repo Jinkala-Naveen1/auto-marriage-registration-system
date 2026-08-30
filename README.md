@@ -53,6 +53,22 @@ certificates. To deliberately discard that local data, remove the Compose volume
 docker compose down -v
 ```
 
+### Local OCR demo
+
+The backend accepts English PNG, JPEG, and PDF documents for bride, groom, witness, and wedding-card extraction. Compose installs Tesseract with the English language pack and stores uploaded files in the persistent `ocr-documents` volume at `/var/lib/automarriage/documents`.
+
+OCR output is advisory, not identity verification. The citizen must review and explicitly confirm selected values with the current quoted application version in `If-Match`; extraction alone never changes the application draft. Synthetic, visibly invalid test documents are under `docs/test/fixtures/ocr`.
+
+Start and verify the demo runtime with:
+
+```powershell
+docker compose up --build -d
+docker compose ps
+docker compose exec backend tesseract --version
+```
+
+Local defaults limit uploads and PDF page count through the `app.ocr` configuration. Uploaded files remain local when `docker compose down` is used and are removed with the named volume only when `docker compose down -v` is explicitly run.
+
 Removing the named volume is irreversible for this local environment.
 
 ## Run backend tests

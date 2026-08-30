@@ -133,4 +133,17 @@ class ApplicationOpenApiTest extends PostgresIntegrationTest {
         .andExpect(jsonPath("$.components.schemas.ApplicationEvidence").doesNotExist())
         .andExpect(jsonPath("$.components.schemas.ApplicationDeclaration").doesNotExist());
   }
+
+  @Test
+  void openApiPublishesReviewedLocalOcrContract() throws Exception {
+    mockMvc.perform(get("/v3/api-docs"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.paths['/api/applications/{applicationId}/ocr-extractions'].post").exists())
+        .andExpect(jsonPath("$.paths['/api/applications/{applicationId}/ocr-extractions/{extractionId}'].get").exists())
+        .andExpect(jsonPath("$.paths['/api/applications/{applicationId}/ocr-extractions/{extractionId}/confirm'].post").exists())
+        .andExpect(jsonPath("$.paths['/api/applications/{applicationId}/ocr-extractions/{extractionId}/confirm'].post.parameters[?(@.name=='If-Match')]").exists())
+        .andExpect(jsonPath("$.components.schemas.OcrExtractionResponse").exists())
+        .andExpect(jsonPath("$.components.schemas.ConfirmOcrExtractionRequest").exists())
+        .andExpect(jsonPath("$..localPath").doesNotExist());
+  }
 }

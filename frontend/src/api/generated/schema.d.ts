@@ -20,6 +20,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/applications/{applicationId}/evidence/{type}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Provide or replace citizen evidence metadata */
+        put: operations["provide"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/applications/{applicationId}/declarations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Accept all required citizen declarations */
+        put: operations["acceptDeclarations"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/registrar/applications/{id}/{action}": {
         parameters: {
             query?: never;
@@ -30,6 +64,23 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["decide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/registrar/applications/{applicationId}/evidence/{type}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Review one submitted evidence item */
+        post: operations["review"];
         delete?: never;
         options?: never;
         head?: never;
@@ -159,6 +210,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/applications/{applicationId}/ocr-extractions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload a document and extract reviewable OCR candidates */
+        post: operations["extract"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/applications/{applicationId}/ocr-extractions/{extractionId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply explicitly reviewed OCR values to the owned draft */
+        post: operations["confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/registrar/applications": {
         parameters: {
             query?: never;
@@ -236,6 +321,40 @@ export interface paths {
             cookie?: never;
         };
         get: operations["certificate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/applications/{applicationId}/ocr-extractions/{extractionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read an owned OCR extraction */
+        get: operations["get_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/applications/{applicationId}/evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List citizen evidence metadata */
+        get: operations["list"];
         put?: never;
         post?: never;
         delete?: never;
@@ -329,6 +448,46 @@ export interface components {
             field?: string;
             message?: string;
         };
+        ProvideEvidenceRequest: {
+            originalFilename?: string;
+            /** Format: int64 */
+            expectedVersion?: number;
+        };
+        EvidenceResponse: {
+            /** @enum {string} */
+            type?: "BRIDE_IDENTITY" | "GROOM_IDENTITY" | "BRIDE_AGE_PROOF" | "GROOM_AGE_PROOF" | "ADDRESS_PROOF" | "MARRIAGE_EVIDENCE";
+            originalFilename?: string;
+            reference?: string;
+            /** @enum {string} */
+            status?: "PROVIDED" | "ACCEPTED" | "CORRECTION_REQUIRED";
+            registrarNote?: string;
+            /** Format: int64 */
+            version?: number;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        AcceptDeclarationsRequest: {
+            acceptedDeclarations?: ("INFORMATION_ACCURATE" | "BOTH_PARTIES_CONSENT")[];
+        };
+        DeclarationResponse: {
+            /** @enum {string} */
+            type?: "INFORMATION_ACCURATE" | "BOTH_PARTIES_CONSENT";
+            /** Format: uuid */
+            acceptedBy?: string;
+            /** Format: date-time */
+            acceptedAt?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        ReviewEvidenceRequest: {
+            /** @enum {string} */
+            status?: "PROVIDED" | "ACCEPTED" | "CORRECTION_REQUIRED";
+            note?: string;
+            /** Format: int64 */
+            expectedVersion?: number;
+        };
         LegacyVerifyRequest: {
             mobileNumber?: string;
             otp?: string;
@@ -380,6 +539,41 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
             history?: components["schemas"]["ApplicationHistoryItem"][];
+        };
+        ExtractedField: {
+            value?: string;
+            sourceText?: string;
+            /** Format: double */
+            confidence?: number;
+            /** @enum {string} */
+            status?: "RECOGNIZED" | "UNCERTAIN" | "MISSING" | "CONFLICTING";
+            warning?: string;
+        };
+        OcrExtractionResponse: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            applicationId?: string;
+            /** @enum {string} */
+            documentKind?: "BRIDE_IDENTITY" | "GROOM_IDENTITY" | "WITNESS_IDENTITY" | "WEDDING_CARD";
+            /** Format: uuid */
+            witnessId?: string;
+            originalFilename?: string;
+            documentReference?: string;
+            rawText?: string;
+            fields?: {
+                [key: string]: components["schemas"]["ExtractedField"];
+            };
+            warnings?: string[];
+            /** @enum {string} */
+            status?: "COMPLETED" | "FAILED" | "CONFIRMED";
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        ConfirmOcrExtractionRequest: {
+            fields?: {
+                [key: string]: string;
+            };
         };
         ApplicationSummary: {
             /** Format: uuid */
@@ -464,6 +658,155 @@ export interface operations {
             };
         };
     };
+    provide: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for cookie-authenticated requests; not required for bearer-only requests. */
+                "X-CSRF-Token"?: string;
+            };
+            path: {
+                applicationId: string;
+                type: "BRIDE_IDENTITY" | "GROOM_IDENTITY" | "BRIDE_AGE_PROOF" | "GROOM_AGE_PROOF" | "ADDRESS_PROOF" | "MARRIAGE_EVIDENCE";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProvideEvidenceRequest"];
+            };
+        };
+        responses: {
+            /** @description Evidence metadata provided */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EvidenceResponse"];
+                };
+            };
+            /** @description Invalid evidence metadata */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Citizen role and CSRF required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Application not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Stale evidence version or application state conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    acceptDeclarations: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for cookie-authenticated requests; not required for bearer-only requests. */
+                "X-CSRF-Token"?: string;
+            };
+            path: {
+                applicationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptDeclarationsRequest"];
+            };
+        };
+        responses: {
+            /** @description Declarations accepted */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DeclarationResponse"][];
+                };
+            };
+            /** @description Declarations must be accepted together */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Citizen role and CSRF required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Application not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Application state conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     decide: {
         parameters: {
             query?: never;
@@ -496,6 +839,81 @@ export interface operations {
             };
             /** @description CSRF validation failed for cookie authentication */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    review: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for cookie-authenticated requests; not required for bearer-only requests. */
+                "X-CSRF-Token"?: string;
+            };
+            path: {
+                applicationId: string;
+                type: "BRIDE_IDENTITY" | "GROOM_IDENTITY" | "BRIDE_AGE_PROOF" | "GROOM_AGE_PROOF" | "ADDRESS_PROOF" | "MARRIAGE_EVIDENCE";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewEvidenceRequest"];
+            };
+        };
+        responses: {
+            /** @description Evidence reviewed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EvidenceResponse"];
+                };
+            };
+            /** @description Invalid evidence review */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Registrar role and CSRF required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Application not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Stale evidence version or application state conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -869,6 +1287,70 @@ export interface operations {
             };
         };
     };
+    extract: {
+        parameters: {
+            query: {
+                documentKind: "BRIDE_IDENTITY" | "GROOM_IDENTITY" | "WITNESS_IDENTITY" | "WEDDING_CARD";
+                witnessId?: string;
+            };
+            header?: {
+                /** @description Required for cookie-authenticated requests; not required for bearer-only requests. */
+                "X-CSRF-Token"?: string;
+            };
+            path: {
+                applicationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OcrExtractionResponse"];
+                };
+            };
+        };
+    };
+    confirm: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                applicationId: string;
+                extractionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmOcrExtractionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApplicationResponse"];
+                };
+            };
+        };
+    };
     queue: {
         parameters: {
             query?: never;
@@ -1002,6 +1484,78 @@ export interface operations {
         responses: {
             /** @description Authentication required or session unavailable */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    get_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                applicationId: string;
+                extractionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OcrExtractionResponse"];
+                };
+            };
+        };
+    };
+    list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                applicationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Evidence metadata listed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EvidenceResponse"][];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Citizen role required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Application not found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
