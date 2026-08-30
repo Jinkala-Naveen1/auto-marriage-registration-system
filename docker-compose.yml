@@ -23,6 +23,10 @@ services:
       REQUEST_SOURCE_PEPPER: compose-local-only-request-source-pepper-not-for-production
       APP_AUTH_SECURE_COOKIES: "false"
       APP_AUTH_DEVELOPMENT_OTP_ENABLED: "true"
+      APP_OCR_STORAGE_ROOT: /var/lib/automarriage/documents
+      APP_OCR_EXECUTABLE: tesseract
+    volumes:
+      - ocr-documents:/var/lib/automarriage/documents
     ports:
       - "8080:8080"
     depends_on:
@@ -35,3 +39,4 @@ services:
       retries: 20
 volumes:
   postgres-data:
+  ocr-documents:
