@@ -6,6 +6,7 @@ import com.automarriage.draft.DraftValidationException;
 import com.automarriage.evidence.EvidenceException;
 import com.automarriage.evidence.EvidenceType;
 import com.automarriage.lifecycle.InvalidLifecycleTransitionException;
+import com.automarriage.ocr.OcrException;
 import com.automarriage.persistence.StaleApplicationVersionException;
 import com.automarriage.submission.IdempotencyKeyReusedException;
 import com.automarriage.submission.InvalidIdempotencyKeyException;
@@ -72,6 +73,17 @@ public class ApiExceptionHandler {
   ResponseEntity<ApiError> evidence(EvidenceException exception) {
     HttpStatus status = switch (exception.code()) {
       case "STALE_EVIDENCE_VERSION", "APPLICATION_STATE_CONFLICT" -> HttpStatus.CONFLICT;
+      default -> HttpStatus.BAD_REQUEST;
+    };
+    return ResponseEntity.status(status).body(new ApiError(exception.code(), exception.getMessage()));
+  }
+
+  @ExceptionHandler(OcrException.class)
+  ResponseEntity<ApiError> ocr(OcrException exception) {
+    HttpStatus status = switch (exception.code()) {
+      case "OCR_UPLOAD_TOO_LARGE" -> HttpStatus.PAYLOAD_TOO_LARGE;
+      case "OCR_ENGINE_UNAVAILABLE", "OCR_ENGINE_FAILED", "OCR_TIMEOUT" -> HttpStatus.SERVICE_UNAVAILABLE;
+      case "OCR_APPLICATION_STATE_INVALID" -> HttpStatus.CONFLICT;
       default -> HttpStatus.BAD_REQUEST;
     };
     return ResponseEntity.status(status).body(new ApiError(exception.code(), exception.getMessage()));
