@@ -68,6 +68,27 @@ class OcrExtractionServiceTest extends PostgresIntegrationTest {
             error -> assertThat(error.code()).isEqualTo("OCR_WITNESS_INVALID"));
   }
 
+  @Test void confirmsReviewedValuesOnceAndRejectsAStaleFirstConfirmation() {
+    var file = new MockMultipartFile("file", "bride.png", "image/png", "fixture".getBytes());
+    OcrExtractionResponse extraction = service.extract(owner, applicationId,
+        OcrDocumentKind.BRIDE_IDENTITY, null, file);
+
+    var first = service.confirm(owner, applicationId, extraction.id(), 0,
+        new ConfirmOcrExtractionRequest(Map.of("name", "ABC")));
+    var duplicate = service.confirm(owner, applicationId, extraction.id(), 0,
+        new ConfirmOcrExtractionRequest(Map.of("name", "ABC")));
+
+    assertThat(first.version()).isEqualTo(1);
+    assertThat(first.draft().bride().legalName()).isEqualTo("ABC");
+    assertThat(duplicate.version()).isEqualTo(1);
+
+    OcrExtractionResponse second = service.extract(owner, applicationId,
+        OcrDocumentKind.BRIDE_IDENTITY, null, file);
+    assertThatThrownBy(() -> service.confirm(owner, applicationId, second.id(), 0,
+        new ConfirmOcrExtractionRequest(Map.of("name", "ABC"))))
+        .isInstanceOf(com.automarriage.persistence.StaleApplicationVersionException.class);
+  }
+
   @TestConfiguration
   static class FakeOcrConfiguration {
     @Bean @Primary DocumentOcrPipeline fakePipeline() {
