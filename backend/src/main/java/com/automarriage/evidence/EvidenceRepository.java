@@ -23,4 +23,7 @@ public interface EvidenceRepository {
 
   ApplicationEvidence review(UUID applicationId, EvidenceType type, EvidenceStatus target, String note,
       long expectedVersion, Instant now);
+
+  ApplicationEvidence updateProcessingStatus(
+      UUID applicationId, EvidenceType type, String processingStatus, UUID ocrResultId);
 }

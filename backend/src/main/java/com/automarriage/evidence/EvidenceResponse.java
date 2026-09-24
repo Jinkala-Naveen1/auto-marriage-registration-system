@@ -10,4 +10,5 @@ public record EvidenceResponse(
     String registrarNote,
     long version,
     Instant createdAt,
-    Instant updatedAt) {}
+    Instant updatedAt,
+    String processingStatus) {}

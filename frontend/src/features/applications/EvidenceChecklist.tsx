@@ -2,14 +2,7 @@ import { Alert, Button, Chip, Paper, Stack, Typography } from '@mui/material'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { EVIDENCE_TYPES, type EvidenceItem, type EvidenceType } from '../../api/applicationModels'
-
-const LABEL_KEYS: Record<EvidenceType, string> = {
-  BRIDE_IDENTITY: 'brideIdentity', GROOM_IDENTITY: 'groomIdentity',
-  BRIDE_AGE_PROOF: 'brideAgeProof', GROOM_AGE_PROOF: 'groomAgeProof',
-  ADDRESS_PROOF: 'addressProof', MARRIAGE_EVIDENCE: 'marriageEvidence',
-}
-const ACCEPTED_TYPES = ['application/pdf', 'image/jpeg', 'image/png']
-const MAXIMUM_BYTES = 10 * 1024 * 1024
+import { ACCEPTED_TYPES, EVIDENCE_LABEL_KEYS as LABEL_KEYS, MAXIMUM_BYTES } from './evidenceUploadPolicy'
 
 export function EvidenceChecklist({ items, onUpload }: {
   items: EvidenceItem[]

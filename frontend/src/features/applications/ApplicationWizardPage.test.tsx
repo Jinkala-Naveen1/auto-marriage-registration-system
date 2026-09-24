@@ -17,7 +17,9 @@ function service(overrides: Partial<ApplicationService> = {}): ApplicationServic
   return {
     createDraft: vi.fn(async () => application), getDraft: vi.fn(async () => application), getStatus: vi.fn(),
     updateDraft: vi.fn(async () => application), listEvidence: vi.fn(async () => []),
-    uploadEvidence: vi.fn(), acceptDeclarations: vi.fn(), submit: vi.fn(), ...overrides,
+    uploadEvidence: vi.fn(), acceptDeclarations: vi.fn(), submit: vi.fn(),
+    getLatestSubmission: vi.fn(), getSubmission: vi.fn(), getSubmissionDocument: vi.fn(),
+    getExtraction: vi.fn(), ...overrides,
   }
 }
 

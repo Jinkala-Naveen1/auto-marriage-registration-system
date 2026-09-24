@@ -10,6 +10,7 @@ import com.automarriage.persistence.StaleApplicationVersionException;
 import com.automarriage.submission.IdempotencyKeyReusedException;
 import com.automarriage.submission.InvalidIdempotencyKeyException;
 import com.automarriage.submission.SubmissionNotReadyException;
+import com.automarriage.snapshot.ApplicationNotSubmittedException;
 import com.automarriage.storage.DocumentPolicyException;
 import com.automarriage.storage.DocumentStorageException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -75,6 +76,12 @@ public class ApiExceptionHandler {
   ResponseEntity<ApiError> invalidLifecycle(InvalidLifecycleTransitionException exception) {
     return ResponseEntity.status(HttpStatus.CONFLICT)
         .body(new ApiError("INVALID_LIFECYCLE_TRANSITION", exception.getMessage()));
+  }
+
+  @ExceptionHandler(ApplicationNotSubmittedException.class)
+  ResponseEntity<ApiError> applicationNotSubmitted(ApplicationNotSubmittedException exception) {
+    return ResponseEntity.status(HttpStatus.CONFLICT)
+        .body(new ApiError("APPLICATION_NOT_SUBMITTED", exception.getMessage()));
   }
 
   @ExceptionHandler(StaleApplicationVersionException.class)

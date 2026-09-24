@@ -19,6 +19,9 @@ $requiredPaths = @(
   '/api/applications/{applicationId}/evidence'
   '/api/applications/{applicationId}/evidence/{type}'
   '/api/applications/{applicationId}/declarations'
+  '/api/applications/{applicationId}/submissions/latest'
+  '/api/applications/{applicationId}/submissions/{submissionNumber}'
+  '/api/applications/{applicationId}/submissions/{submissionNumber}/documents/{type}'
 )
 
 $document = Invoke-RestMethod -Uri $Uri -ErrorAction Stop

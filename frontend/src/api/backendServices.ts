@@ -2,7 +2,10 @@ import type { createApiClient } from './http/apiClient'
 import { apiClient, throwBackendError } from './http/apiClient'
 import { mapApplicationSummary, mapSession } from './backendMappers'
 import type { Services } from './services'
-import type { CitizenApplication, CitizenApplicationStatus, EvidenceItem } from './applicationModels'
+import type {
+  CitizenApplication, CitizenApplicationStatus, DocumentExtraction, EvidenceItem, EvidenceType,
+  SubmissionDocumentContent, SubmissionSnapshot,
+} from './applicationModels'
 
 type ApiClient = ReturnType<typeof createApiClient>
 
@@ -116,8 +119,112 @@ export function createBackendServices(client: ApiClient = apiClient): Services {
         if (result.error || !result.data) throwBackendError(result.response, result.error)
         return mapApplication(result.data)
       },
+      async getLatestSubmission(applicationId, signal) {
+        const submissionClient = client as unknown as {
+          GET(path: string, options: { params: { path: { applicationId: string } }; signal?: AbortSignal }): Promise<{
+            data?: unknown; error?: unknown; response: Response
+          }>
+        }
+        const result = await execute(() => submissionClient.GET('/api/applications/{applicationId}/submissions/latest', {
+          params: { path: { applicationId } }, signal,
+        }))
+        if (result.error || !result.data) throwBackendError(result.response, result.error)
+        return mapSubmissionSnapshot(result.data)
+      },
+      async getSubmission(applicationId, submissionNumber, signal) {
+        const submissionClient = client as unknown as {
+          GET(path: string, options: {
+            params: { path: { applicationId: string; submissionNumber: number } }; signal?: AbortSignal
+          }): Promise<{ data?: unknown; error?: unknown; response: Response }>
+        }
+        const result = await execute(() => submissionClient.GET(
+          '/api/applications/{applicationId}/submissions/{submissionNumber}', {
+            params: { path: { applicationId, submissionNumber } }, signal,
+          }))
+        if (result.error || !result.data) throwBackendError(result.response, result.error)
+        return mapSubmissionSnapshot(result.data)
+      },
+      async getSubmissionDocument(applicationId, submissionNumber, type, disposition, signal) {
+        return fetchSubmissionDocument(applicationId, submissionNumber, type, disposition, signal)
+      },
+      async getExtraction(applicationId, type, signal) {
+        const extractionClient = client as unknown as {
+          GET(path: string, options: {
+            params: { path: { applicationId: string; type: string } }; signal?: AbortSignal
+          }): Promise<{ data?: unknown; error?: unknown; response: Response }>
+        }
+        const result = await execute(() => extractionClient.GET(
+          '/api/applications/{applicationId}/evidence/{type}/extraction', {
+            params: { path: { applicationId, type } }, signal,
+          }))
+        if (result.error || !result.data) throwBackendError(result.response, result.error)
+        return mapExtraction(result.data)
+      },
     },
   }
+}
+
+async function fetchSubmissionDocument(
+  applicationId: string,
+  submissionNumber: number,
+  type: EvidenceType,
+  disposition: 'inline' | 'attachment',
+  signal?: AbortSignal,
+): Promise<SubmissionDocumentContent> {
+  const runtimeEnvironment = (import.meta as ImportMeta & { env?: { VITE_API_BASE_URL?: string } }).env
+  const baseUrl = runtimeEnvironment?.VITE_API_BASE_URL ?? ''
+  const url = `${baseUrl}/api/applications/${encodeURIComponent(applicationId)}/submissions/`
+    + `${submissionNumber}/documents/${type}?disposition=${disposition}`
+  let response: Response
+  try {
+    response = await fetch(url, { credentials: 'include', signal })
+  } catch (cause) {
+    throwBackendError(undefined, undefined, cause)
+  }
+  if (!response.ok) {
+    let body: unknown
+    try {
+      body = await response.clone().json()
+    } catch {
+      body = undefined
+    }
+    throwBackendError(response, body)
+  }
+  const disposedFilename = filenameFromContentDisposition(response.headers.get('Content-Disposition'))
+  const blob = await response.blob()
+  return {
+    blob,
+    filename: disposedFilename ?? 'document',
+    mediaType: response.headers.get('Content-Type') ?? blob.type,
+  }
+}
+
+function filenameFromContentDisposition(header: string | null): string | undefined {
+  if (!header) return undefined
+  const match = /filename="?([^";]+)"?/.exec(header)
+  return match?.[1]
+}
+
+function mapExtraction(value: unknown): DocumentExtraction {
+  if (!value || typeof value !== 'object') throwBackendError(new Response(null, { status: 502 }), { code: 'INVALID_BACKEND_RESPONSE' })
+  const record = value as Record<string, unknown>
+  if (typeof record.processingStatus !== 'string') {
+    throwBackendError(new Response(null, { status: 502 }), { code: 'INVALID_BACKEND_RESPONSE' })
+  }
+  return record as unknown as DocumentExtraction
+}
+
+function mapSubmissionSnapshot(value: unknown): SubmissionSnapshot {
+  if (!value || typeof value !== 'object') throwBackendError(new Response(null, { status: 502 }), { code: 'INVALID_BACKEND_RESPONSE' })
+  const record = value as Record<string, unknown>
+  if (typeof record.applicationId !== 'string' || typeof record.applicationNumber !== 'string'
+      || typeof record.status !== 'string' || typeof record.submissionNumber !== 'number'
+      || typeof record.submittedAt !== 'string' || !record.draft || typeof record.draft !== 'object'
+      || !Array.isArray(record.acceptedDeclarations) || !Array.isArray(record.documents)
+      || !Array.isArray(record.availableVersions)) {
+    throwBackendError(new Response(null, { status: 502 }), { code: 'INVALID_BACKEND_RESPONSE' })
+  }
+  return record as unknown as SubmissionSnapshot
 }
 
 function mapApplicationStatus(value: unknown): CitizenApplicationStatus {

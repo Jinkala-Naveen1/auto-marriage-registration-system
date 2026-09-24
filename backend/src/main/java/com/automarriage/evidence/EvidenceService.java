@@ -119,7 +119,7 @@ public class EvidenceService {
   private static EvidenceResponse response(ApplicationEvidence value) {
     return new EvidenceResponse(
         value.type(), value.originalFilename(), value.reference(), value.status(), value.registrarNote(),
-        value.version(), value.createdAt(), value.updatedAt());
+        value.version(), value.createdAt(), value.updatedAt(), value.processingStatus());
   }
 
   private static EvidenceException invalidMetadata() {

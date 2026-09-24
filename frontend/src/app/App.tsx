@@ -14,6 +14,7 @@ const VerifyOtpPage = lazy(() => import('../features/authentication/VerifyOtpPag
 const DashboardPage = lazy(() => import('../features/dashboard/DashboardPage').then((module) => ({ default: module.DashboardPage })))
 const ApplicationWizardPage = lazy(() => import('../features/applications/ApplicationWizardPage').then((module) => ({ default: module.ApplicationWizardPage })))
 const ApplicationStatusPage = lazy(() => import('../features/applications/ApplicationStatusPage').then((module) => ({ default: module.ApplicationStatusPage })))
+const SubmittedApplicationDetailsPage = lazy(() => import('../features/applications/SubmittedApplicationDetailsPage').then((module) => ({ default: module.SubmittedApplicationDetailsPage })))
 
 import { useSessionController, type SessionPhase } from './session/useSessionController'
 
@@ -37,6 +38,7 @@ function AppRoutes({ services }: { services: Services }) {
       <Route path="citizen/applications/new" element={<ProtectedRoute phase={session.phase} onRetry={() => void session.restore()}>{services.applications ? <ApplicationWizardPage key="new-application" applications={services.applications} mode="new" onUnauthenticated={session.unauthenticated} /> : <Alert severity="error">Application service unavailable</Alert>}</ProtectedRoute>} />
       <Route path="citizen/applications/:applicationId/edit/:step" element={<ProtectedRoute phase={session.phase} onRetry={() => void session.restore()}>{services.applications ? <ApplicationWizardPage key="edit-application" applications={services.applications} mode="edit" onUnauthenticated={session.unauthenticated} /> : <Alert severity="error">Application service unavailable</Alert>}</ProtectedRoute>} />
       <Route path="citizen/applications/:applicationId/status" element={<ProtectedRoute phase={session.phase} onRetry={() => void session.restore()}>{services.applications ? <ApplicationStatusRoute applications={services.applications} /> : <Alert severity="error">Application service unavailable</Alert>}</ProtectedRoute>} />
+      <Route path="citizen/applications/:applicationId/details" element={<ProtectedRoute phase={session.phase} onRetry={() => void session.restore()}>{services.applications ? <SubmittedApplicationDetailsRoute applications={services.applications} onUnauthenticated={session.unauthenticated} /> : <Alert severity="error">Application service unavailable</Alert>}</ProtectedRoute>} />
       <Route path="*" element={<Alert severity="warning">Page not found</Alert>} />
     </Route>
   </Routes></Suspense></AppErrorBoundary>
@@ -45,6 +47,14 @@ function AppRoutes({ services }: { services: Services }) {
 function ApplicationStatusRoute({ applications }: { applications: import('../api/applicationModels').ApplicationService }) {
   const { applicationId = '' } = useParams<{ applicationId: string }>()
   return <ApplicationStatusPage applications={applications} applicationId={applicationId} />
+}
+
+function SubmittedApplicationDetailsRoute({ applications, onUnauthenticated }: {
+  applications: import('../api/applicationModels').ApplicationService
+  onUnauthenticated: () => void
+}) {
+  const { applicationId = '' } = useParams<{ applicationId: string }>()
+  return <SubmittedApplicationDetailsPage applications={applications} applicationId={applicationId} onUnauthenticated={onUnauthenticated} />
 }
 
 export function App({ services }: { services?: Services }) {

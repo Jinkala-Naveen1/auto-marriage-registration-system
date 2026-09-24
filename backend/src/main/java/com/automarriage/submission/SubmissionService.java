@@ -11,6 +11,7 @@ import com.automarriage.persistence.IdempotencyRecord;
 import com.automarriage.persistence.IdempotencyRepository;
 import com.automarriage.persistence.StaleApplicationVersionException;
 import com.automarriage.persistence.UserRecord;
+import com.automarriage.snapshot.SubmissionSnapshotService;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
@@ -36,6 +37,7 @@ public class SubmissionService {
   private final DeclarationRepository declarations;
   private final SubmissionReadinessService readiness;
   private final ApplicationLifecycle lifecycle;
+  private final SubmissionSnapshotService snapshots;
   private final ObjectMapper objectMapper;
   private final Clock clock;
 
@@ -46,6 +48,7 @@ public class SubmissionService {
       DeclarationRepository declarations,
       SubmissionReadinessService readiness,
       ApplicationLifecycle lifecycle,
+      SubmissionSnapshotService snapshots,
       ObjectMapper objectMapper,
       Clock clock) {
     this.applications = applications;
@@ -54,6 +57,7 @@ public class SubmissionService {
     this.declarations = declarations;
     this.readiness = readiness;
     this.lifecycle = lifecycle;
+    this.snapshots = snapshots;
     this.objectMapper = objectMapper;
     this.clock = clock;
   }
@@ -78,8 +82,9 @@ public class SubmissionService {
       throw new StaleApplicationVersionException();
     }
     lifecycle.requireAllowed(application.status(), "SUBMITTED", actor.role());
-    readiness.requireReady(application.payload().draft(), evidence.findAll(applicationId),
-        declarations.findAll(applicationId));
+    var submittedEvidence = evidence.findAll(applicationId);
+    var submittedDeclarations = declarations.findAll(applicationId);
+    readiness.requireReady(application.payload().draft(), submittedEvidence, submittedDeclarations);
 
     var now = Instant.now(clock);
     idempotency.reserve(
@@ -92,6 +97,7 @@ public class SubmissionService {
         "Submitted by citizen",
         actor,
         now);
+    snapshots.capture(transitioned, submittedEvidence, submittedDeclarations, actor.id(), now);
     var response = response(transitioned);
     idempotency.complete(
         actor.id(), OPERATION, idempotencyKey, applicationId, response.version(), json(response), now);

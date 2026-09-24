@@ -14,6 +14,7 @@ test('requires both declarations before idempotent submission', async () => {
   const applications: ApplicationService = {
     createDraft: vi.fn(), getDraft: vi.fn(), getStatus: vi.fn(), updateDraft: vi.fn(), listEvidence: vi.fn(async () => items),
     uploadEvidence: vi.fn(), acceptDeclarations: vi.fn(async () => undefined), submit: vi.fn(async () => ({ ...application, status: 'SUBMITTED' })),
+    getLatestSubmission: vi.fn(), getSubmission: vi.fn(), getSubmissionDocument: vi.fn(), getExtraction: vi.fn(),
   }
   const submitted = vi.fn()
   render(<AppProviders><ApplicationReviewStep application={application} applications={applications} onPrevious={vi.fn()} onSubmitted={submitted} /></AppProviders>)
@@ -33,6 +34,7 @@ test('links submission readiness violations back to the affected step', async ()
     createDraft: vi.fn(), getDraft: vi.fn(), getStatus: vi.fn(), updateDraft: vi.fn(), listEvidence: vi.fn(async () => items),
     uploadEvidence: vi.fn(), acceptDeclarations: vi.fn(async () => undefined),
     submit: vi.fn(async () => { throw new BackendServiceError({ status: 400, code: 'SUBMISSION_NOT_READY', validationErrors: [{ field: 'bride.legalName' }] }) }),
+    getLatestSubmission: vi.fn(), getSubmission: vi.fn(), getSubmissionDocument: vi.fn(), getExtraction: vi.fn(),
   }
   const onGoToStep = vi.fn()
   render(<AppProviders><ApplicationReviewStep application={application} applications={applications} onPrevious={vi.fn()} onSubmitted={vi.fn()} onGoToStep={onGoToStep} /></AppProviders>)
@@ -59,5 +61,6 @@ function serviceWithEvidenceFailure(error: Error): ApplicationService {
     createDraft: vi.fn(), getDraft: vi.fn(), getStatus: vi.fn(), updateDraft: vi.fn(),
     listEvidence: vi.fn(async () => { throw error }), uploadEvidence: vi.fn(),
     acceptDeclarations: vi.fn(), submit: vi.fn(),
+    getLatestSubmission: vi.fn(), getSubmission: vi.fn(), getSubmissionDocument: vi.fn(), getExtraction: vi.fn(),
   }
 }

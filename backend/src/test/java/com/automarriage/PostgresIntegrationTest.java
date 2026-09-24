@@ -97,8 +97,8 @@ class PostgresIntegrationTestSmokeTest extends PostgresIntegrationTest {
       assertThat(original.migrate().migrationsExecuted).isEqualTo(3);
 
       var current = flyway(schema, "classpath:db/migration");
-      assertThat(current.migrate().migrationsExecuted).isEqualTo(4);
-      assertThat(current.info().current().getVersion().getVersion()).isEqualTo("7");
+      assertThat(current.migrate().migrationsExecuted).isEqualTo(6);
+      assertThat(current.info().current().getVersion().getVersion()).isEqualTo("9");
     } finally {
       jdbc.execute("drop schema if exists " + schema + " cascade");
     }
@@ -114,8 +114,8 @@ class PostgresIntegrationTestSmokeTest extends PostgresIntegrationTest {
       assertThat(original.info().current().getVersion().getVersion()).isEqualTo("1");
 
       var current = flyway(schema, "classpath:db/migration");
-      assertThat(current.migrate().migrationsExecuted).isEqualTo(6);
-      assertThat(current.info().current().getVersion().getVersion()).isEqualTo("7");
+      assertThat(current.migrate().migrationsExecuted).isEqualTo(8);
+      assertThat(current.info().current().getVersion().getVersion()).isEqualTo("9");
     } finally {
       jdbc.execute("drop schema if exists " + schema + " cascade");
     }

@@ -31,7 +31,10 @@ export function ApplicationStatusPage({ applications, applicationId }: { applica
           </CardContent>
         </Card>)}
       </Stack>
-      <Button component={Link} to="/citizen/dashboard" sx={{ alignSelf: 'flex-start' }}>{t('backDashboard')}</Button>
+      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+        <Button component={Link} to={`/citizen/applications/${applicationId}/details`}>{t('viewSubmittedApplication')}</Button>
+        <Button component={Link} to="/citizen/dashboard">{t('backDashboard')}</Button>
+      </Stack>
     </>}
   </Stack>
 }

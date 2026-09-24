@@ -131,6 +131,16 @@ public class JdbcEvidenceRepository implements EvidenceRepository {
     return require(applicationId, type);
   }
 
+  @Override
+  @Transactional
+  public ApplicationEvidence updateProcessingStatus(
+      UUID applicationId, EvidenceType type, String processingStatus, UUID ocrResultId) {
+    jdbc.update("update application_documents set processing_status = ?, ocr_result_id = ? "
+            + "where application_id = ? and evidence_type = ?",
+        processingStatus, ocrResultId, applicationId, type.name());
+    return require(applicationId, type);
+  }
+
   private int insert(UUID applicationId, EvidenceType type, String filename, String reference, Instant now) {
     return jdbc.update("insert into application_documents "
             + "(id, application_id, evidence_type, original_filename, document_reference, status, "

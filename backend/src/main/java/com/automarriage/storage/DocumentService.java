@@ -5,13 +5,16 @@ import com.automarriage.evidence.ApplicationEvidence;
 import com.automarriage.evidence.EvidenceRepository;
 import com.automarriage.evidence.EvidenceType;
 import com.automarriage.evidence.SecureEvidenceReferenceGenerator;
+import com.automarriage.ocr.DocumentExtractionOrchestrator;
 import com.automarriage.persistence.ApplicationRecord;
 import com.automarriage.persistence.ApplicationRepository;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Set;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -19,21 +22,30 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class DocumentService {
+  private static final Set<EvidenceType> OCR_ELIGIBLE_TYPES = Set.of(
+      EvidenceType.BRIDE_IDENTITY, EvidenceType.GROOM_IDENTITY, EvidenceType.MARRIAGE_EVIDENCE);
+
   private final ApplicationRepository applications;
   private final EvidenceRepository evidence;
   private final DocumentStorage storage;
   private final UploadPolicy policy;
   private final SecureEvidenceReferenceGenerator publicReferences;
+  private final DocumentExtractionOrchestrator extraction;
+  private final boolean ocrEnabled;
   private final Clock clock;
 
   public DocumentService(ApplicationRepository applications, EvidenceRepository evidence,
       DocumentStorage storage, UploadPolicy policy, SecureEvidenceReferenceGenerator publicReferences,
+      DocumentExtractionOrchestrator extraction,
+      @Value("${app.ocr.enabled:true}") boolean ocrEnabled,
       Clock clock) {
     this.applications = applications;
     this.evidence = evidence;
     this.storage = storage;
     this.policy = policy;
     this.publicReferences = publicReferences;
+    this.extraction = extraction;
+    this.ocrEnabled = ocrEnabled;
     this.clock = clock;
   }
 
@@ -63,6 +75,11 @@ public class DocumentService {
     if (previous != null && previous.storageReference() != null
         && !previous.storageReference().equals(stored.storageReference())) {
       tryDelete(previous.storageReference());
+    }
+    if (ocrEnabled && OCR_ELIGIBLE_TYPES.contains(type) && valid.detectedMediaType() != null
+        && valid.detectedMediaType().startsWith("image/")) {
+      updated = evidence.updateProcessingStatus(application.id(), type, "OCR_PENDING", null);
+      extraction.runExtraction(application.id(), type, stored.storageReference(), valid.detectedMediaType());
     }
     return response(updated);
   }
